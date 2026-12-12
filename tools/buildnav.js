@@ -27,6 +27,9 @@ C.MAPS.forEach((m,mi)=>{
  const go=(f,i,j)=>{const seen=new Set([f]),st=[f];while(st.length){const a=st.pop();for(const q of e)if(q[i]===a&&!seen.has(q[j])){seen.add(q[j]);st.push(q[j])}}return seen};
  const s0=n.findIndex(v=>v+''===m.spawn[0]+''),f=go(s0,0,1),r=go(s0,1,0),bad={};
  n.forEach((v,k)=>{if(!f.has(k)||!r.has(k))(bad[v[1]+(f.has(k)?' 갇힘':' 못감')]??=[]).push(v[0])});
+ // 튕김판을 안 써도 모든 칸에 갈 수 있나
+ const walk=new Set([s0]),st=[s0];while(st.length){const a=st.pop();for(const q of e)if(q[0]===a&&q[2]<5&&!walk.has(q[1])){walk.add(q[1]);st.push(q[1])}}
+ const lost=n.filter((v,k)=>!walk.has(k)&&!pad.has(v+''));console.log(m.name,'튕김판 없이 못 가는 칸',lost.length,lost.slice(0,8).join(' / '));
  console.log(m.name,'칸',n.length,'길',e.length,'문제',JSON.stringify(bad));
  if(process.argv[2]){const g=[];for(let y=0;y<m.h;y++){let l=String(y).padStart(2)+' ';for(let x=0;x<m.w;x++)l+=pad.has(x+','+y)?'^':m.spawn.some(q=>q[0]===x&&q[1]===y)?'S':' #='[C.tile(mi,x,y)];g.push(l)}console.log(g.join('\n'))}
 });

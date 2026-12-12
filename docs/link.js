@@ -2,7 +2,7 @@
    host(콜백) / guest(코드, 콜백) 모두 {send(객체), close()} 를 돌려준다.
    콜백: message(객체), status(글), fail(글), lost() — 연결이 끊겨 다시 잇는 중 */
 const Link=(()=>{
-const ID=code=>'sullae-run-v2-'+code;
+const ID=code=>'sullae-run-v3-'+code;
 /* 화면이 가려져도 느려지지 않는 시계: 일꾼(Worker)이 똑딱인다 */
 function every(fn,ms){try{const u=URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`])),w=new Worker(u);w.onmessage=fn;return()=>{w.terminate();URL.revokeObjectURL(u)}}catch(e){const t=setInterval(fn,ms);return()=>clearInterval(t)}}
 const wrap=conn=>({send(s){try{conn.send(s)}catch(e){}},close(){conn.close()},busy:()=>!conn.open||!!conn.dataChannel&&conn.dataChannel.bufferedAmount>200000});

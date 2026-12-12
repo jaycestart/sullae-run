@@ -1,6 +1,6 @@
 /* 그리기와 소리. 게임 상태는 읽기만 한다. */
 const Draw=(()=>{
-const C=SullaeCore,{T,PW,PH,MAPS}=C,W=960,H=540;
+const C=SullaeCore,{T,PW,PH,MAPS}=C,W=1280,H=720; // 맵 전체가 한 화면에 들어온다
 const cv=document.getElementById('cv'),c=cv.getContext('2d');
 const THEME=[
  {sky:['#ffcf8a','#ff8a5c','#e0567a'],far:'#c9506f',near:'#943762',wall:'#5a2c54',brick:'#6b3763',top:'#ffd27a',plat:'#8a4a2e'},
@@ -18,9 +18,9 @@ function wake(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()
 function beep(f,d=.1,type='square',v=.06,slide=0,vol=1){if(!ac||vol<=.02)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+d);g.gain.setValueAtTime(v*vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
 
 /* 미니맵이자 맵 미리보기 */
-const minis=MAPS.map(m=>{const s=document.createElement('canvas'),k=5;s.width=m.w*k;s.height=m.h*k;const g=s.getContext('2d'),t=THEME[m.theme],gr=g.createLinearGradient(0,0,0,s.height);t.sky.forEach((q,i)=>gr.addColorStop(i/2,q));g.fillStyle=gr;g.fillRect(0,0,s.width,s.height);
- g.fillStyle=t.plat;for(const[x,y,w]of m.plat)g.fillRect(x*k,y*k,w*k,2);g.fillStyle=t.wall;for(const[x,y,w,h]of m.solid)g.fillRect(x*k,y*k,w*k,h*k);
- g.fillStyle='#ffd84a';for(const[x,y]of m.pad)g.fillRect(x*k,y*k+3,k,2);return s});
+const minis=MAPS.map(m=>{const s=document.createElement('canvas'),k=9;s.width=m.w*k;s.height=m.h*k;const g=s.getContext('2d'),t=THEME[m.theme],gr=g.createLinearGradient(0,0,0,s.height);t.sky.forEach((q,i)=>gr.addColorStop(i/2,q));g.fillStyle=gr;g.fillRect(0,0,s.width,s.height);
+ g.fillStyle=t.plat;for(const[x,y,w]of m.plat)g.fillRect(x*k,y*k,w*k,3);g.fillStyle=t.wall;for(const[x,y,w,h]of m.solid)g.fillRect(x*k,y*k,w*k,h*k);
+ g.fillStyle='#ffd84a';for(const[x,y]of m.pad)g.fillRect(x*k,y*k+6,k,3);return s});
 
 function burst(x,y,col,n,s=1){for(let i=0;i<n;i++){const a=rnd(0,6.28),v=rnd(80,380)*s;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80,g:700,life:rnd(.4,.9),c:col,r:rnd(2,5)})}}
 /* 사건 하나를 소리와 조각으로. ev=[종류,누구,x,y,덤] */
@@ -37,7 +37,7 @@ function bg(t,m){
  const g=c.createLinearGradient(0,0,0,H);t.sky.forEach((q,i)=>g.addColorStop(i/2,q));c.fillStyle=g;c.fillRect(0,0,W,H);
  if(m.theme===1){c.fillStyle='#fff';for(let i=0;i<50;i++){c.globalAlpha=.3+.5*Math.abs(Math.sin(time*1.5+i));c.fillRect((i*137.5)%W,(i*71.3)%300,2,2)}c.globalAlpha=1;c.fillStyle='#f6f0c8';c.beginPath();c.arc(760-cam.x*.04,110,34,0,7);c.fill()}
  else{c.fillStyle=m.theme?'#ffffffaa':'#fff2b0';c.beginPath();c.arc(560-cam.x*.04,m.theme?90:250-cam.y*.05,m.theme?38:90,0,7);c.fill()}
- for(const[col,amp,base,f,px]of[[t.far,60,370,.011,.18],[t.near,40,440,.017,.35]]){c.fillStyle=col;const oy=(m.h*T-H-cam.y)*px*.5,ox=cam.x*px;
+ for(const[col,amp,base,f,px]of[[t.far,60,370,.011,.18],[t.near,40,440,.017,.35]]){c.fillStyle=col;const oy=170,ox=cam.x*px;
   if(m.theme===1){for(let b=Math.floor(ox/70);b<=(ox+W)/70;b++){const h=60+((b*53+base)%6)*28;c.fillRect(b*70-ox,base-h+oy+60,62,H+h);
     c.fillStyle='#ffd86b55';for(let k=0;k<6;k++)if((b*7+k*5+base)%3===0)c.fillRect(b*70-ox+12+(k%3)*16,base-h+oy+74+(k>>1)*20,7,9);c.fillStyle=col}}
   else{c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=16)c.lineTo(x,base+oy-Math.abs(Math.sin((x+ox)*f*.6+base))*amp-Math.sin((x+ox)*f*1.3)*amp*.4);c.lineTo(W,H);c.fill()}}}
@@ -74,27 +74,17 @@ function player(p,isIt,isMe,dt){
  if(ice){c.strokeStyle='#fffc';c.lineWidth=2;rr(x-w/2-3,b-h-3,w+6,h+6,11);c.stroke()}
  if(dizzy)for(let i=0;i<3;i++){const a=time*6+i*2.1;c.fillStyle='#ffe14d';c.beginPath();c.arc(x+Math.cos(a)*14,b-h-8+Math.sin(a)*4,2.5,0,7);c.fill()}
  if(isIt)flame(x,b-h-14);
- const ny=b-h-(isIt?32:9);c.font='14px Jua, "Malgun Gothic", sans-serif';c.textAlign='center';c.lineWidth=3;c.lineJoin='round';c.strokeStyle='#000a';c.strokeText(p.name,x,ny);c.fillStyle=isMe?'#ffe89a':'#fff';c.fillText(p.name,x,ny);
+ const ny=b-h-(isIt?32:9);c.font='18px Jua, "Malgun Gothic", sans-serif';c.textAlign='center';c.lineWidth=3;c.lineJoin='round';c.strokeStyle='#000a';c.strokeText(p.name,x,ny);c.fillStyle=isMe?'#ffe89a':'#fff';c.fillText(p.name,x,ny);
  if(isMe){const ty=ny-21+Math.sin(time*5)*2;c.fillStyle='#ffe89a';c.beginPath();c.moveTo(x-6,ty);c.lineTo(x+6,ty);c.lineTo(x,ty+7);c.fill()}
  const pop=pops.find(q=>q.i===p.i);if(pop){const py=ny-26+pop.life*8;c.globalAlpha=Math.min(1,pop.life*2);c.font='17px Jua, sans-serif';c.strokeText(pop.t,x,py);c.fillStyle='#fff';c.fillText(pop.t,x,py);c.globalAlpha=1}
  const buff=Math.max(p.shoe,p.spring);if(buff>0){c.fillStyle=p.shoe>p.spring?'#ffe14d':'#7cf0ff';c.fillRect(x-13,b+4,26*Math.min(1,buff/5),3);if(p.shoe>0&&Math.abs(p.vx)>100&&Math.random()<.4)parts.push({x,y:b-4,vx:-p.vx*.1,vy:-20,g:0,life:.3,c:'#ffe14d',r:3})}}
 
-function big(t,y,s,col){c.font=s+'px "Black Han Sans", "Malgun Gothic", sans-serif';c.textAlign='center';c.lineWidth=8;c.lineJoin='round';c.strokeStyle='#1b1030cc';c.strokeText(t,W/2,y);c.fillStyle=col;c.fillText(t,W/2,y)}
+function big(t,y,s,col){s*=1.3;c.font=s+'px "Black Han Sans", "Malgun Gothic", sans-serif';c.textAlign='center';c.lineWidth=8;c.lineJoin='round';c.strokeStyle='#1b1030cc';c.strokeText(t,W/2,y);c.fillStyle=col;c.fillText(t,W/2,y)}
 function hud(v,m){
  const warn=v.timer<=10&&v.mode==='play';big(Math.max(0,Math.ceil(v.timer)),50,warn?42+Math.sin(time*14)*3:36,warn?'#ff6a5c':'#fff');
- v.players.forEach((p,k)=>{const x=12+(k%2)*134,y=12+(k>>1)*44,it=v.it===p.i;c.fillStyle=it?'#8d1f17cc':'#1b1030aa';rr(x,y,128,39,10);c.fill();if(p.i===v.me){c.strokeStyle='#ffe89a';c.lineWidth=2;c.stroke()}
-  c.fillStyle=p.col;rr(x+7,y+9,21,21,7);c.fill();c.textAlign='left';c.fillStyle='#fff';c.font='15px Jua, "Malgun Gothic", sans-serif';c.fillText(p.name,x+35,y+18,86);
-  for(let s=0;s<C.WIN;s++){c.fillStyle=s<p.score?'#ffd84a':'#ffffff38';c.beginPath();c.arc(x+40+s*13,y+28,4.5,0,7);c.fill()}if(it)flame(x+110,y+23,.75)});
- const mw=m.w*3,mh=m.h*3,mx=W-mw-12,my=12;c.globalAlpha=.85;c.drawImage(minis[v.mapI],mx,my,mw,mh);c.globalAlpha=1;c.strokeStyle='#1b1030';c.lineWidth=2;c.strokeRect(mx,my,mw,mh);
- c.strokeStyle='#fff9';c.lineWidth=1;c.strokeRect(mx+cam.x/T*3,my+cam.y/T*3,W/T*3,H/T*3);
- for(const p of v.players){const it=p.i===v.it;c.beginPath();c.arc(mx+(p.x+PW/2)/T*3,my+(p.y+PH/2)/T*3,it?4.5+Math.sin(time*9):3.5,0,7);c.fillStyle=it?'#ff3b2b':p.col;c.fill();c.strokeStyle=p.i===v.me?'#fff':'#1b1030';c.lineWidth=1.5;c.stroke()}
- // 화면 밖을 가리키는 화살표: 내가 술래면 가장 가까운 사람, 아니면 술래
- const me=v.players[v.me];
- if(me&&v.mode!=='end'){let t=v.players[v.it];if(v.it===v.me){let bd=1e9;for(const q of v.players)if(q!==me){const d=Math.hypot(q.x-me.x,q.y-me.y);if(d<bd){bd=d;t=q}}}
-  const sx=t.x+PW/2-cam.x,sy=t.y+PH/2-cam.y;
-  if(sx<0||sy<0||sx>W||sy>H){const a=Math.atan2(sy-H/2,sx-W/2),k=Math.min((W/2-40)/Math.max(1e-6,Math.abs(Math.cos(a))),(H/2-40)/Math.max(1e-6,Math.abs(Math.sin(a)))),x=W/2+Math.cos(a)*k,y=H/2+Math.sin(a)*k;
-   c.save();c.translate(x,y);c.fillStyle='#1b1030cc';c.beginPath();c.arc(0,0,21,0,7);c.fill();c.rotate(a);c.fillStyle=v.it===v.me?t.col:'#ff4d3d';c.beginPath();c.moveTo(31,0);c.lineTo(17,-11);c.lineTo(17,11);c.fill();c.restore();
-   if(v.it===v.me){c.fillStyle=t.col;rr(x-9,y-9,18,18,6);c.fill()}else flame(x,y+2)}}
+ v.players.forEach((p,k)=>{const x=12+k*140,y=10,it=v.it===p.i;c.fillStyle=it?'#8d1f17cc':'#1b1030aa';rr(x,y,134,42,10);c.fill();if(p.i===v.me){c.strokeStyle='#ffe89a';c.lineWidth=2;c.stroke()}
+  c.fillStyle=p.col;rr(x+7,y+9,21,21,7);c.fill();c.textAlign='left';c.fillStyle='#fff';c.font='18px Jua, "Malgun Gothic", sans-serif';c.fillText(p.name,x+35,y+19,94);
+  for(let s=0;s<C.WIN;s++){c.fillStyle=s<p.score?'#ffd84a':'#ffffff38';c.beginPath();c.arc(x+41+s*14,y+31,5,0,7);c.fill()}if(it)flame(x+115,y+25,.8)});
  if(v.mode==='count'){big(m.name+' · '+v.round+'판',H/2-110,24,'#fff');big(Math.max(1,Math.ceil(v.count)),H/2,100,'#fff');big(v.it===v.me?'내가 술래! 잡으러 가자':'술래: '+v.players[v.it].name,H/2+58,30,'#ffd27a')}
  else if(v.mode==='play'&&v.timer>C.ROUND-1.2)big('시작!',H/2-60,70,'#ffd84a');
  else if(v.mode==='end'){big(v.players[v.it].name+' 펑!',H/2-60,66,'#ffd84a');big(v.it===v.me?'이번 판은 0점':'1점 얻었어요!',H/2-16,28,'#fff')}}

@@ -1,7 +1,7 @@
 /* 게임 규칙 전부. 브라우저(연습·내 캐릭터 예측)와 서버(온라인 판정)가 똑같은 이 파일을 쓴다. */
 (function(root){
 const MAPS=typeof module!=='undefined'?require('./maps.js'):root.SULLAE_MAPS;
-const T=40,STEP=1/60,G=1900,JV=760,PADV=1180,SPD=290,ROUND=60,WIN=3,PW=28,PH=30;
+const T=40,STEP=1/60,G=1900,JV=820,PADV=1020,SPD=290,ROUND=45,WIN=3,PW=28,PH=30;
 const CHARS=[{n:'모찌',c:'#ff6b9a'},{n:'콩',c:'#4aa8ff'},{n:'귤',c:'#ffb020'},{n:'민트',c:'#3ad3a4'}];
 const ITEMS=['shoe','spring','ice'];
 const LV=[{react:.45,miss:.25,speed:.84},{react:.22,miss:.08,speed:.94},{react:.1,miss:0,speed:1}];
@@ -27,7 +27,6 @@ function move(p,bits,mi,isIt,speedMul,ev){
  if(p.lock<=0){const spd=SPD*(isIt?1.1:1)*(p.shoe>0?1.4:1)*speedMul;p.vx+=(dir*spd-p.vx)*Math.min(1,dt*(p.ground?14:7))}
  const jump=!!(bits&J),press=jump&&!p.prevJ;p.prevJ=jump;
  if(press&&(p.ground||p.coyote>0)){p.vy=-JV*(p.spring>0?1.3:1);p.ground=false;p.coyote=0;ev&&ev('jump',p)}
- if(!jump&&p.vy<-250&&p.vy>-JV*1.31&&!p.padded)p.vy+=G*dt*1.3;
  if(bits&D&&p.ground&&onlyPlat(p,mi)){p.drop=.2;p.ground=false}
  p.vy=Math.min(p.vy+G*dt,1100);
  // 좌우: 벽에 부딪히면 튕겨 나온다

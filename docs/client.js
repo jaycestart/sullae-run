@@ -18,7 +18,7 @@ function show(m){mode=m;const play=m==='play',solo=m==='solo';$('screen').classL
 const say=t=>{$('homeMsg').textContent=t;$('lobbyMsg').textContent=t};
 const mapRow=document.querySelector('[data-k=map]');
 [...MAPS.map((m,i)=>[i,m.name]),[-1,'매판 바뀜']].forEach(([v,n])=>{const b=document.createElement('button');b.className='seg map';b.dataset.v=v;
- const k=document.createElement('canvas');k.width=280;k.height=150;const g=k.getContext('2d');if(v>=0)g.drawImage(Draw.minis[v],0,0);else MAPS.forEach((_,i)=>g.drawImage(Draw.minis[i],i*94,0,92,150,i*94,0,92,150));
+ const k=document.createElement('canvas');k.width=288;k.height=162;const g=k.getContext('2d');if(v>=0)g.drawImage(Draw.minis[v],0,0);else MAPS.forEach((_,i)=>g.drawImage(Draw.minis[i],i*96,0,94,162,i*96,0,94,162));
  b.append(k,n);mapRow.append(b)});
 function syncCfg(){const solo=mode==='solo',q=solo||!room?cfg:room.cfg,host=solo||!!room&&room.host===room.you,playing=!solo&&!!room&&room.playing;
  for(const r of document.querySelectorAll('[data-k]'))for(const b of r.querySelectorAll('.seg')){b.setAttribute('aria-pressed',String(+b.dataset.v===q[r.dataset.k]));b.disabled=!host||playing;if(r.dataset.k==='bots'&&b.dataset.v==='0')b.hidden=solo}
