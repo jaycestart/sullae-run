@@ -1,5 +1,5 @@
 /* 봇이 다닐 길을 만든다: 서 있을 수 있는 칸끼리 실제 물리로 뛰어 보고, 매번 성공한 것만 남긴다. */
-const C=require('../public/core.js'),fs=require('fs'),path=require('path');const{T,PW,PH}=C,SP=270;
+const C=require('../docs/core.js'),fs=require('fs'),path=require('path');const{T,PW,PH}=C,SP=270;
 function attempt(mi,[ax,ay],[bx,by],how,off,vx,sp){
  const p=C.newPlayer(0,'',false);p.x=ax*T+T/2-PW/2+off;p.y=(ay+1)*T-PH;p.vx=vx;p.ground=true;
  for(let s=0;s<110;s++){C.move(p,C.drive(p,bx*T+T/2,(by+1)*T,how,s===0),mi,false,sp);
@@ -30,4 +30,4 @@ C.MAPS.forEach((m,mi)=>{
  console.log(m.name,'칸',n.length,'길',e.length,'문제',JSON.stringify(bad));
  if(process.argv[2]){const g=[];for(let y=0;y<m.h;y++){let l=String(y).padStart(2)+' ';for(let x=0;x<m.w;x++)l+=pad.has(x+','+y)?'^':m.spawn.some(q=>q[0]===x&&q[1]===y)?'S':' #='[C.tile(mi,x,y)];g.push(l)}console.log(g.join('\n'))}
 });
-fs.writeFileSync(path.join(__dirname,'../public/nav.js'),'/* 자동 생성: npm run nav */\n(function(r){const N='+JSON.stringify(out)+';r.SULLAE_NAV=N;if(typeof module!=="undefined")module.exports=N})(typeof window!=="undefined"?window:globalThis);\n');
+fs.writeFileSync(path.join(__dirname,'../docs/nav.js'),'/* 자동 생성: npm run nav */\n(function(r){const N='+JSON.stringify(out)+';r.SULLAE_NAV=N;if(typeof module!=="undefined")module.exports=N})(typeof window!=="undefined"?window:globalThis);\n');

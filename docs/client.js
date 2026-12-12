@@ -1,9 +1,9 @@
 /* 화면 전환, 키 입력, 혼자 연습, 온라인 접속(내 캐릭터는 예측하고 남은 사람은 부드럽게 잇는다) */
 {
 const C=SullaeCore,{STEP,CHARS,MAPS}=C,$=id=>document.getElementById(id);
-// 파일로 바로 열었을 때 접속할 서버 주소. 주소로 열면 그 주소의 서버를 쓴다.
-const ONLINE='https://sullae-run.onrender.com';
-const BASE=location.protocol.startsWith('http')?location.origin:ONLINE;
+// 친구에게 보낼 주소. 파일로 열었거나 내 컴퓨터에서 시험 중이면 공개 주소를 쓴다.
+const HOME='https://jaycestart.github.io/sullae-run/';
+const BASE=location.protocol==='https:'?location.origin+location.pathname:HOME;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const seat={get(){try{return JSON.parse(sessionStorage.getItem('sullae-seat'))}catch(e){return null}},set(v){try{v?sessionStorage.setItem('sullae-seat',JSON.stringify(v)):sessionStorage.removeItem('sullae-seat')}catch(e){}}};
 const cfg=Object.assign({map:0,bots:1,level:1},store.get('sullae2',{}));
@@ -28,12 +28,12 @@ for(const r of document.querySelectorAll('[data-k]'))r.addEventListener('click',
  if(mode==='solo'){cfg[k]=v;store.set('sullae2',cfg);syncCfg()}else if(net)net.send({t:'cfg',cfg:{...room.cfg,[k]:v}})});
 const typed=()=>$('name').value.trim().slice(0,8);
 $('name').value=store.get('sullae-name','');$('name').onchange=()=>store.set('sullae-name',typed());
-$('make').onclick=()=>{Draw.wake();connect({t:'create',cfg:{map:cfg.map,bots:0,level:cfg.level}})};
-$('joinForm').onsubmit=e=>{e.preventDefault();Draw.wake();const c=$('code').value.trim();if(!/^\d{4}$/.test(c))return say('코드는 숫자 네 자리예요.');connect({t:'join',code:c})};
+$('make').onclick=()=>{Draw.wake();connect(null)};
+$('joinForm').onsubmit=e=>{e.preventDefault();Draw.wake();const c=$('code').value.trim();if(!/^\d{4}$/.test(c))return say('코드는 숫자 네 자리예요.');connect(c)};
 $('solo').onclick=()=>{Draw.wake();if(net)leave();say('');if(cfg.bots<1)cfg.bots=1;show('solo')};
 $('out').onclick=()=>leave();
 $('start').onclick=()=>{Draw.wake();$('start').blur();if(mode==='solo')startSolo();else if(net)net.send({t:'start'})};
-$('copy').onclick=async()=>{const u=BASE+'/#'+room.code;try{await navigator.clipboard.writeText(u);$('copy').textContent='복사했어요!'}catch(e){$('copy').textContent=u}setTimeout(()=>$('copy').textContent='초대 주소 복사',4000)};
+$('copy').onclick=async()=>{const u=BASE+'#'+room.code;try{await navigator.clipboard.writeText(u);$('copy').textContent='복사했어요!'}catch(e){$('copy').textContent=u}setTimeout(()=>$('copy').textContent='초대 주소 복사',4000)};
 function dialog(title,text,go,lobby){$('pTitle').textContent=title;$('pText').textContent=text;$('resume').textContent=go;$('resume').hidden=!go;$('toLobby').hidden=!lobby;$('toLobby').textContent=online?'방으로':'맵 바꾸기';$('pause').hidden=false}
 const over=()=>online?!!(G&&G.over):!!world&&world.mode==='over';
 $('resume').onclick=()=>{$('resume').blur();if(!over()){paused=false;$('pause').hidden=true}else if(online)net&&net.send({t:'start'});else startSolo()};
@@ -48,7 +48,7 @@ const fanfare=()=>{Draw.beep(660,.15);setTimeout(()=>Draw.beep(880,.3),150)};
 const KEY={ArrowLeft:1,KeyA:1,ArrowRight:2,KeyD:2,ArrowUp:4,KeyW:4,Space:4,ArrowDown:8,KeyS:8},keys=new Set();let touch=0;
 const bits=()=>{let b=touch;for(const k of keys)b|=KEY[k];return b};
 addEventListener('keydown',e=>{if(mode!=='play')return;const menu=!$('pause').hidden;
- if(e.code==='Escape'){if(over())return;if(menu){paused=false;$('pause').hidden=true}else{keys.clear();paused=!online;dialog('잠깐 메뉴',online?'온라인 경기는 멈추지 않아요!':'잠깐 멈췄어요.','계속',!online)}}
+ if(e.code==='Escape'){if(over())return;if(menu){paused=false;$('pause').hidden=true}else{keys.clear();paused=!online;dialog('잠깐 메뉴',online?room&&room.host===room.you?'온라인 경기는 멈추지 않아요! 방장이 나가면 방이 닫혀요.':'온라인 경기는 멈추지 않아요!':'잠깐 멈췄어요.','계속',!online)}}
  else if(!menu&&KEY[e.code]){e.preventDefault();keys.add(e.code)}});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();touch=0});
 for(const b of document.querySelectorAll('.touch button')){const v=+b.dataset.b,off=()=>{touch&=~v;b.classList.remove('on')};b.addEventListener('pointerdown',e=>{e.preventDefault();touch|=v;b.classList.add('on')});for(const k of['pointerup','pointercancel','pointerleave'])b.addEventListener(k,off)}
@@ -58,30 +58,22 @@ function startSolo(){online=false;world=C.newWorld([{name:typed()||CHARS[0].n,hu
 function stepLocal(w,input){C.step(w,()=>[input]);for(const e of w.ev)Draw.event(e,w.me<0);w.ev.length=0}
 
 /* ---- 온라인 ---- */
-function connect(first){
- if(net)net.close();room=null;online=true;let sock=null,dead=false,t0=Date.now(),ready=false,pt=0;$('make').disabled=true;
- const me={send(o){if(sock&&sock.readyState===1)sock.send(JSON.stringify(o))},close(){dead=true;clearInterval(pt);if(sock)sock.close()}};net=me;
- const fail=m=>{me.close();if(net!==me)return;leave();say(m)};
- function open(){if(dead)return;if(!room)say(Date.now()-t0>2500?'서버를 깨우는 중이에요… 1분쯤 걸릴 수 있어요.':'연결하는 중…');
-  const s=sock=new WebSocket(BASE.replace(/^http/,'ws')),slow=setTimeout(()=>{if(s.readyState===0)s.close()},20000),hint=setTimeout(()=>{if(!dead&&!room)say('서버를 깨우는 중이에요… 1분쯤 걸릴 수 있어요.')},3000);
-  const done=()=>{clearTimeout(slow);clearTimeout(hint)};
-  s.onopen=()=>{done();me.send(room?{t:'join',code:room.code,token:room.token,name:typed()}:{...first,name:typed()});clearInterval(pt);pt=setInterval(()=>me.send({t:'ping',n:performance.now()}),2000)};
-  s.onmessage=e=>{if(!dead)handle(JSON.parse(e.data))};
-  s.onclose=()=>{done();clearInterval(pt);if(dead||s!==sock)return;
-   if(ready){ready=false;t0=Date.now()}
-   if(room){$('net').textContent='연결이 끊겼어요. 다시 잇는 중…';if(Date.now()-t0>40000)return fail('연결이 끊겼어요.')}
-   else if(Date.now()-t0>90000)return fail('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.');
-   setTimeout(open,1200)}}
+function connect(code,token){ // code 가 없으면 방을 새로 만든다
+ if(net)net.close();room=null;G=null;online=true;$('make').disabled=true;let mine=null;
+ const cb={status:say,message(d){if(net===mine)handle(d)},fail(m){if(net!==mine)return;net=null;leave();say(m)},
+  lost(){if(net===mine)$('net').textContent='연결이 끊겼어요. 다시 잇는 중…'}};
+ if(code)mine=Link.guest(code,cb,()=>({t:'join',name:typed(),token:room?room.token:token}));
+ else mine=Link.host(cb,{t:'join',name:typed(),cfg:{map:cfg.map,bots:0,level:cfg.level}});
+ net=mine;
  function handle(d){
-  if(d.t==='room'){ready=true;$('make').disabled=false;const was=room;room=d;seat.set({code:d.code,token:d.token});
+  if(d.t==='room'){$('make').disabled=false;const was=room;room=d;seat.set({code:d.code,token:d.token,host:!code});
    if(location.hash!=='#'+d.code)history.replaceState(null,'','#'+d.code);$('net').textContent='방 '+d.code;
-   if(!was&&mode!=='play')show('lobby');drawRoom();if(G&&G.over&&was&&was.host!==d.host)result(G.over,G.ps)}
-  else if(d.t==='err'){if(!room||d.gone)return fail(d.m);$('lobbyMsg').textContent=d.m;if(mode==='play')$('pText').textContent=d.m}
+   if(!was&&mode!=='play')show('lobby');drawRoom()}
+  else if(d.t==='err'){if(!room)return cb.fail(d.m);$('lobbyMsg').textContent=d.m;if(mode==='play')$('pText').textContent=d.m}
   else if(d.t==='go'){G={me:d.me,ps:d.ps,snaps:[],pend:[],evq:[],pred:null,off:null,ex:0,ey:0,out:[],last:null,over:null,keys:d.ps.map(()=>({}))};world=null;show('play')}
   else if(d.t==='s'){if(G)snap(d)}
   else if(d.t==='over'){if(G){G.over=d.scores;result(d.scores,G.ps);fanfare()}}
-  else if(d.t==='pong')$('net').textContent=(room?'방 '+room.code+' · ':'')+'지연 '+Math.round(performance.now()-d.n)+'ms'}
- open()}
+  else if(d.t==='pong')$('net').textContent=(room?'방 '+room.code+' · ':'')+'지연 '+Math.round(performance.now()-d.n)+'ms'}}
 function drawRoom(){$('bigCode').textContent=room.code;const box=$('members');box.textContent='';
  for(const m of room.members){const d=document.createElement('div');d.className='mem'+(m.on?'':' off');const i=document.createElement('i');i.style.background=CHARS[m.slot].c;const s=document.createElement('small');s.textContent=[m.id===room.host?'방장':'',m.id===room.you?'나':'',m.on?'':'끊김'].filter(Boolean).join(' · ');d.append(i,m.name,s);box.append(d)}
  if(mode==='lobby')syncCfg()}
@@ -119,6 +111,8 @@ show('home');requestAnimationFrame(loop);
 
 /* 주소 뒤 #코드 로 들어오면 코드를 채워 준다. 새로고침한 것이면 앉았던 자리로 돌아간다. */
 const h=location.hash.slice(1);
-if(/^\d{4}$/.test(h)){$('code').value=h;const q=seat.get();if(q&&q.code===h)connect({t:'join',code:h,token:q.token});else say('친구의 방 코드를 채워 뒀어요. 이름을 쓰고 들어가기를 누르세요.')}
+if(/^\d{4}$/.test(h)){const q=seat.get();
+ if(q&&q.code===h&&q.host){seat.set(null);history.replaceState(null,'',location.pathname+location.search);say('새로고침해서 방이 닫혔어요. 방을 다시 만들어 주세요.')}
+ else{$('code').value=h;if(q&&q.code===h)connect(h,q.token);else say('친구의 방 코드를 채워 뒀어요. 이름을 쓰고 들어가기를 누르세요.')}}
 window.__sullae={advance,get world(){return world},get G(){return G},get room(){return room},get mode(){return mode},get demo(){return demo}};
 }

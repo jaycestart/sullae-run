@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: sullae-run
-    runtime: node
-    plan: free
-    region: singapore
-    buildCommand: npm ci --omit=dev
-    startCommand: node server.js
-    healthCheckPath: /healthz

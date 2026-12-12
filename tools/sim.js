@@ -1,5 +1,5 @@
 /* 봇끼리 경기를 돌려 술래가 얼마나 자주 바뀌는지, 봇이 멈춰 서지 않는지 잰다. */
-const C=require('../public/core.js');C.loadNav(require('../public/nav.js'));
+const C=require('../docs/core.js');C.loadNav(require('../docs/nav.js'));
 for(const mapI of[0,1,2])for(const n of[2,4])for(const lv of[0,1,2]){let tags=0,rounds=0,still=0,tot=0,cells=new Set(),ice=0,t0=Date.now(),maxStill=0;
  for(let g=0;g<4;g++){const w=C.newWorld(Array.from({length:n},()=>({name:'',human:false})),mapI,lv);const st=w.players.map(()=>0),last=w.players.map(()=>[0,0]);
   while(w.mode!=='over'){const m=w.mode;C.step(w,()=>[]);if(w.mode==='end'&&m==='play')rounds++;

@@ -3,8 +3,10 @@
   "version": "2.0.0",
   "private": true,
   "description": "술래 런 — 방 코드로 친구와 하는 술래잡기",
-  "main": "server.js",
-  "scripts": { "start": "node server.js", "nav": "node tools/buildnav.js", "sim": "node tools/sim.js", "test": "node tools/nettest.js" },
-  "engines": { "node": ">=20" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "python -m http.server 8765 --directory docs",
+    "nav": "node tools/buildnav.js",
+    "sim": "node tools/sim.js",
+    "test": "node tools/nettest.js"
+  }
 }
