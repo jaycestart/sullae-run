@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>술래 런</title>
+<meta name="description" content="방 코드로 친구와 함께 하는 술래잡기 게임">
+<link rel="icon" href="sullae.ico">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1d1330;--case:#2c1d47;--edge:#4a3270;--ink:#fff4e6;--dim:#cdbce6;--hot:#ff4d3d;--sun:#ffb347}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#3a2260,var(--bg) 60%) fixed;color:var(--ink);font:17px/1.5 Jua,"Malgun Gothic",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{width:min(1280px,100%,max(640px,calc((100vh - 130px)*16/9)));margin:0 auto;padding:14px max(1vw,8px)}
+header{display:flex;align-items:baseline;gap:14px;margin:0 4px 8px}
+h1{font:400 34px/1.05 "Black Han Sans",Jua,sans-serif;margin:0}h1 span{color:var(--sun)}
+#net{margin-left:auto;color:var(--dim);font-size:15px}
+.case{background:linear-gradient(#3a2760,var(--case));border:3px solid var(--edge);border-radius:22px;padding:clamp(6px,1.1vw,12px);box-shadow:0 18px 40px #0008,inset 0 2px 0 #ffffff22}
+.screen{position:relative;border-radius:12px;overflow:hidden;background:#140b24;display:grid}
+.screen.play{display:block;aspect-ratio:16/9}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ov{position:relative;display:grid;place-items:center;min-height:500px;background:#140b24cf;padding:18px 12px}
+.play .ov{position:absolute;inset:0;min-height:0;overflow:auto}
+.panel{width:min(640px,100%);text-align:center}
+h2{font:400 clamp(28px,4vw,42px)/1.1 "Black Han Sans",sans-serif;margin:0 0 8px}
+p{margin:0 0 12px;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:10px 0}
+.lab{width:100%;color:var(--dim);font-size:15px}
+button,input{font:18px Jua,"Malgun Gothic",sans-serif;color:var(--ink)}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+.seg{min-height:44px;padding:8px 16px;border-radius:12px;border:2px solid var(--edge);background:#2a1a45}
+.seg[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2a1300;opacity:1}
+.map{padding:6px;display:grid;gap:4px;width:142px;font-size:16px}.map canvas{width:100%;border-radius:7px;display:block}
+.go{min-height:52px;padding:10px 30px;border:0;border-radius:16px;background:var(--hot);color:#fff;font:400 23px "Black Han Sans",sans-serif;box-shadow:0 5px 0 #a3241a}
+.go.alt{background:#6b49a8;box-shadow:0 5px 0 #432b70}
+.go:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #0005}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input{min-height:52px;border-radius:14px;border:2px solid var(--edge);background:#1a1030;padding:8px 14px;width:180px;text-align:center}
+#code{font:400 28px "Black Han Sans",sans-serif;letter-spacing:.2em}
+.card{background:#ffffff0f;border-radius:18px;padding:8px 14px;margin:12px 0}
+.big{font:400 clamp(56px,10vw,92px)/1 "Black Han Sans",sans-serif;letter-spacing:.14em;margin-right:-.14em;color:var(--sun)}
+.mem{display:flex;gap:8px;align-items:center;background:#ffffff14;border-radius:12px;padding:6px 14px;min-height:44px}
+.mem i{width:24px;height:24px;border-radius:8px;flex:none}.mem.off{opacity:.5}.mem small{color:var(--dim)}
+.msg{color:#ffd27a;min-height:26px;margin:8px 0 0}
+.keys{color:var(--dim);font-size:15px;margin:8px 6px 0;text-align:center}
+kbd{display:inline-block;min-width:24px;padding:0 6px;margin:0 1px;border-radius:6px;background:#ffffff1f;border-bottom:2px solid #0006;font:14px Jua,sans-serif;color:var(--ink);text-align:center}
+.touch{display:none;justify-content:space-between;gap:10px;margin-top:10px}.touch div{display:flex;gap:10px}
+.touch button{width:68px;height:68px;border-radius:50%;border:2px solid var(--edge);background:#2a1a45;font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none}
+.touch button.on{background:var(--sun);color:#2a1300}
+@media (pointer:coarse){.playing .touch{display:flex}.keys{display:none}}
+@media (max-width:600px){.map{width:calc(50% - 6px)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>술래 <span>런</span></h1><span id="net" role="status"></span></header>
+<div class="case">
+ <div class="screen" id="screen">
+  <canvas id="cv" width="1920" height="1080" aria-label="게임 화면"></canvas>
+  <section class="ov" id="home"><div class="panel">
+   <h2>친구랑 술래잡기!</h2>
+   <p>한 명이 방을 만들고, 친구는 그 방의 네 자리 코드를 입력하면 돼요.</p>
+   <div class="row"><label class="lab" for="name">내 이름</label><input id="name" maxlength="8" placeholder="이름" autocomplete="off"></div>
+   <div class="card"><div class="row"><button class="go" id="make">방 만들기</button></div></div>
+   <form class="card" id="joinForm"><div class="row"><label class="lab" for="code">친구에게 받은 코드</label><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"><button class="go alt">들어가기</button></div></form>
+   <div class="row"><button class="seg" id="solo">혼자 연습하기 (컴퓨터와)</button></div>
+   <div class="msg" id="homeMsg" role="alert"></div>
+  </div></section>
+  <section class="ov" id="lobby" hidden><div class="panel">
+   <div id="codeBox"><p style="margin:0">방 코드</p><div class="big" id="bigCode"></div>
+    <div class="row"><button class="seg" id="copy">초대 주소 복사</button></div>
+    <div class="row" id="members"></div></div>
+   <h2 id="soloTitle">혼자 연습</h2>
+   <div class="card">
+    <div class="row" data-k="map"><span class="lab" id="mapLab">맵 고르기</span></div>
+    <div class="row" data-k="bots"><span class="lab">컴퓨터 상대</span><button class="seg" data-v="0">없음</button><button class="seg" data-v="1">1명</button><button class="seg" data-v="2">2명</button><button class="seg" data-v="3">3명</button></div>
+    <div class="row" data-k="level"><span class="lab">컴퓨터 실력</span><button class="seg" data-v="0">느긋</button><button class="seg" data-v="1">보통</button><button class="seg" data-v="2">날쌤</button></div>
+   </div>
+   <div class="row"><button class="go" id="start">시작!</button><button class="seg" id="out">나가기</button></div>
+   <div class="msg" id="lobbyMsg" role="alert"></div>
+  </div></section>
+  <section class="ov" id="pause" hidden><div class="panel">
+   <h2 id="pTitle"></h2><p id="pText"></p>
+   <div class="row"><button class="go" id="resume"></button><button class="go alt" id="toLobby">방으로</button><button class="seg" id="quit">나가기</button></div>
+  </div></section>
+ </div>
+ <div class="touch"><div><button data-b="1" aria-label="왼쪽">◀</button><button data-b="2" aria-label="오른쪽">▶</button></div>
+  <div><button data-b="8" aria-label="아래로">▼</button><button data-b="4" aria-label="점프">▲</button></div></div>
+</div>
+<div class="keys"><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>↑</kbd> 또는 <kbd>Space</kbd> 점프 · <kbd>↓</kbd> 발판 아래로 · <kbd>Esc</kbd> 메뉴 (<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>도 돼요)<br>술래는 닿아서 넘기고, 시간이 끝날 때 술래만 아니면 1점! 먼저 3점이면 우승</div>
+</div>
+<script src="maps.js"></script><script src="nav.js"></script><script src="core.js"></script>
+<script src="draw.js"></script><script src="client.js"></script>
+</body>
+</html>
