@@ -1,12 +1,16 @@
 {
   "name": "sullae-run",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "술래 런 — 방 코드로 친구와 하는 술래잡기",
   "scripts": {
-    "start": "python -m http.server 8765 --directory docs",
+    "start": "node server.js",
     "nav": "node tools/buildnav.js",
     "sim": "node tools/sim.js",
-    "test": "node tools/nettest.js"
+    "test": "node tools/nettest.js && node tools/servertest.js",
+    "servertest": "node tools/servertest.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
   }
 }

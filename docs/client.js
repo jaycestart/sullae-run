@@ -1,9 +1,9 @@
 /* 화면 전환, 키 입력, 혼자 연습, 온라인 접속(내 캐릭터는 예측하고 남은 사람은 부드럽게 잇는다) */
 {
 const C=SullaeCore,{STEP,CHARS,MAPS}=C,$=id=>document.getElementById(id);
-// 친구에게 보낼 주소. 파일로 열었거나 내 컴퓨터에서 시험 중이면 공개 주소를 쓴다.
+// 친구에게 보낼 주소. Render 주소로 열었어도 학교에서 잘 열리는 GitHub 주소를 보낸다(어느 쪽으로 열어도 같은 방에 들어간다).
 const HOME='https://jaycestart.github.io/sullae-run/';
-const BASE=location.protocol==='https:'?location.origin+location.pathname:HOME;
+const BASE=HOME;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const seat={get(){try{return JSON.parse(sessionStorage.getItem('sullae-seat'))}catch(e){return null}},set(v){try{v?sessionStorage.setItem('sullae-seat',JSON.stringify(v)):sessionStorage.removeItem('sullae-seat')}catch(e){}}};
 const cfg=Object.assign({map:0,bots:1,level:1},store.get('sullae2',{}));
@@ -48,7 +48,7 @@ const fanfare=()=>{Draw.beep(660,.15);setTimeout(()=>Draw.beep(880,.3),150)};
 const KEY={ArrowLeft:1,KeyA:1,ArrowRight:2,KeyD:2,ArrowUp:4,KeyW:4,Space:4,ArrowDown:8,KeyS:8},keys=new Set();let touch=0;
 const bits=()=>{let b=touch;for(const k of keys)b|=KEY[k];return b};
 addEventListener('keydown',e=>{if(mode!=='play')return;const menu=!$('pause').hidden;
- if(e.code==='Escape'){if(over())return;if(menu){paused=false;$('pause').hidden=true}else{keys.clear();paused=!online;dialog('잠깐 메뉴',online?room&&room.host===room.you?'온라인 경기는 멈추지 않아요! 방장이 나가면 방이 닫혀요.':'온라인 경기는 멈추지 않아요!':'잠깐 멈췄어요.','계속',!online)}}
+ if(e.code==='Escape'){if(over())return;if(menu){paused=false;$('pause').hidden=true}else{keys.clear();paused=!online;dialog('잠깐 메뉴',online?room&&room.host===room.you&&!Link.relayed(room.code)?'온라인 경기는 멈추지 않아요! 방장이 나가면 방이 닫혀요.':'온라인 경기는 멈추지 않아요!':'잠깐 멈췄어요.','계속',!online)}}
  else if(!menu&&KEY[e.code]){e.preventDefault();keys.add(e.code)}});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();touch=0});
 for(const b of document.querySelectorAll('.touch button')){const v=+b.dataset.b,off=()=>{touch&=~v;b.classList.remove('on')};b.addEventListener('pointerdown',e=>{e.preventDefault();touch|=v;b.classList.add('on')});for(const k of['pointerup','pointercancel','pointerleave'])b.addEventListener(k,off)}
@@ -66,10 +66,10 @@ function connect(code,token){ // code 가 없으면 방을 새로 만든다
  else mine=Link.host(cb,{t:'join',name:typed(),cfg:{map:cfg.map,bots:0,level:cfg.level}});
  net=mine;
  function handle(d){
-  if(d.t==='room'){$('make').disabled=false;const was=room;room=d;seat.set({code:d.code,token:d.token,host:!code});
+  if(d.t==='room'){$('make').disabled=false;const was=room;room=d;seat.set({code:d.code,token:d.token,host:!code&&!Link.relayed(d.code)});
    if(location.hash!=='#'+d.code)history.replaceState(null,'','#'+d.code);$('net').textContent='방 '+d.code;
    if(!was&&mode!=='play')show('lobby');drawRoom()}
-  else if(d.t==='err'){if(!room)return cb.fail(d.m);$('lobbyMsg').textContent=d.m;if(mode==='play')$('pText').textContent=d.m}
+  else if(d.t==='err'){if(!room){const n=net;cb.fail(d.m);if(n)n.close();return}$('lobbyMsg').textContent=d.m;if(mode==='play')$('pText').textContent=d.m}
   else if(d.t==='go'){G={me:d.me,ps:d.ps,snaps:[],pend:[],evq:[],pred:null,off:null,ex:0,ey:0,out:[],last:null,over:null,keys:d.ps.map(()=>({}))};world=null;show('play')}
   else if(d.t==='s'){if(G)snap(d)}
   else if(d.t==='over'){if(G){G.over=d.scores;result(d.scores,G.ps);fanfare()}}
@@ -107,7 +107,7 @@ function advance(dt){acc+=dt;while(acc>=STEP){acc-=STEP;
   else if(world&&!paused&&world.mode!=='over'){stepLocal(world,bits());if(world.mode==='over'){result(world.players.map(p=>p.score),world.players);fanfare()}}}
  const v=mode!=='play'?demo:online?netView(dt):world;if(!v)return;v.players.forEach((p,i)=>{if(!p.col)p.col=CHARS[i].c});Draw.frame(v,dt)}
 function loop(now){const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;advance(dt);requestAnimationFrame(loop)}
-show('home');requestAnimationFrame(loop);
+show('home');requestAnimationFrame(loop);Link.wake();
 
 /* 주소 뒤 #코드 로 들어오면 코드를 채워 준다. 새로고침한 것이면 앉았던 자리로 돌아간다. */
 const h=location.hash.slice(1);

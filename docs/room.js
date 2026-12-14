@@ -1,4 +1,5 @@
-/* 방 하나를 맡는 심판. 방을 만든 사람의 브라우저에서 돈다(시험할 때는 Node 에서도 돈다).
+/* 방 하나를 맡는 심판. 서버(server.js)에서 돌거나, 서버를 못 쓸 때는 방을 만든 사람의 브라우저에서 돈다.
+   shared(서버 방)면 방장이 나가도 다른 사람이 방장을 이어받는다.
    연결 하나는 {send(글), close(), busy()} 이고, join(연결) 이 {message(글), closed()} 를 돌려준다. */
 (function(root){
 const C=typeof module!=='undefined'?require('./core.js'):root.SullaeCore;
@@ -10,7 +11,7 @@ const r1=v=>Math.round(v*10)/10,r3=v=>Math.round(v*1000)/1000;
 const send=(s,o)=>{if(s&&!s.busy())s.send(typeof o==='string'?o:JSON.stringify(o))};
 const timer=(fn,ms)=>{const t=setInterval(fn,ms);return()=>clearInterval(t)};
 
-function createRoom(code,every=timer){
+function createRoom(code,every=timer,shared=false){
  const room={code,members:[],next:1,host:1,cfg:{map:0,bots:0,level:1},world:null,stop:null,list:null};
  let closed=false;
  const tell=()=>{for(const m of room.members)send(m.sock,{t:'room',code,you:m.id,token:m.token,host:room.host,playing:!!room.stop,cfg:room.cfg,
@@ -18,7 +19,8 @@ function createRoom(code,every=timer){
  const setCfg=c=>{if(!c||typeof c!=='object')return;room.cfg={map:int(c.map,-1,C.MAPS.length-1,room.cfg.map),bots:int(c.bots,0,3,room.cfg.bots),level:int(c.level,0,2,room.cfg.level)}};
  function add(sock,name){const used=new Set(room.members.map(m=>m.slot));let slot=0;while(used.has(slot))slot++;
   const m={id:room.next++,token:token(),name:name||C.CHARS[slot].n,slot,sock,q:[],ack:0,budget:0,starve:0,p:null,gone:0};room.members.push(m);return m}
- function remove(m){clearTimeout(m.gone);room.members=room.members.filter(q=>q!==m);if(m.p)m.p.human=false;tell()}
+ const pass=m=>{if(!shared||room.host!==m.id)return;const h=room.members.find(q=>q!==m&&q.sock);if(h)room.host=h.id};
+ function remove(m){clearTimeout(m.gone);pass(m);room.members=room.members.filter(q=>q!==m);if(m.p)m.p.human=false;tell()}
  const halt=()=>{if(room.stop)room.stop();room.stop=null;room.world=null};
 
  const goMsg=me=>({t:'go',me,map:room.world.mapI,ps:room.list});
@@ -64,19 +66,20 @@ function createRoom(code,every=timer){
    if(d.t==='join'){if(me)return;
     const old=typeof d.token==='string'&&room.members.find(m=>m.token===d.token);
     if(old){const s=old.sock;old.sock=null;if(s)s.close();clearTimeout(old.gone);me=old;me.sock=sock;me.q=[];me.ack=0;
+     if(shared&&!room.members.some(q=>q.id===room.host&&q.sock))room.host=me.id;
      if(me.p&&room.world){me.p.human=true;send(sock,goMsg(me.p.i))}tell();return}
     if(room.members.length>=MAX_HUMANS)return err('방이 꽉 찼어요 (최대 4명).');
     me=add(sock,cleanName(d.name));if(owner){room.host=me.id;setCfg(d.cfg)}tell();return}
    if(!me)return;
    if(d.t==='leave'){const m=me;me=null;remove(m);return}
-   if(!owner)return;
+   if(shared?me.id!==room.host:!owner)return;
    if(d.t==='cfg'&&!room.stop){setCfg(d.cfg);tell()}
    else if(d.t==='start'&&!room.stop&&!start())err('두 명 이상이어야 해요. 친구를 기다리거나 컴퓨터를 넣어 주세요.')}
   function gone(){if(!me||me.sock!==sock)return;const m=me;me=null;m.sock=null;if(m.p)m.p.human=false; // 돌아올 때까지 컴퓨터가 대신 뛴다
-   m.gone=setTimeout(()=>remove(m),KEEP);tell()}
+   pass(m);m.gone=setTimeout(()=>remove(m),KEEP);tell()}
   return{message,closed:gone}}
  function close(){if(closed)return;for(const m of room.members){clearTimeout(m.gone);send(m.sock,{t:'bye'})}halt();closed=true}
- return{join,close}}
+ return{join,close,size:()=>room.members.length}}
 
 root.SullaeRoom=createRoom;if(typeof module!=='undefined')module.exports=createRoom;
 })(typeof window!=='undefined'?window:globalThis);
