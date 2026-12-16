@@ -17,7 +17,29 @@ const wss=new WebSocketServer({server,maxPayload:2048,verifyClient:i=>(OK.test(i
 const rooms=new Map();
 const newCode=()=>{for(let i=0;i<500;i++){const c=String(crypto.randomInt(1000,8000));if(!rooms.has(c))return c}return null};
 
-wss.on('connection',ws=>{
+/* 누가 범인이냥(jaycestart/nyang-suspect) 방 — /nyang 으로 들어오면 그쪽 규칙으로 돌린다. */
+const nyang=require('./docs/nyang-game.js'),nyangRooms=new Map();
+function nyangSocket(ws){
+ let seat=null,fails=0;
+ const say=o=>ws.send(JSON.stringify(o));
+ const conn={send:s=>{if(ws.readyState===1)ws.send(s)},close:()=>ws.terminate(),busy:()=>ws.readyState!==1||ws.bufferedAmount>200000};
+ ws.on('message',raw=>{const s=raw.toString();
+  try{if(seat)return seat.message(s);
+   let d;try{d=JSON.parse(s)}catch(e){return}if(!d||typeof d!=='object')return;
+   let room;
+   if(d.t==='create'){let code=null;if(nyangRooms.size<MAX_ROOMS)for(let i=0;i<500&&!code;i++){const c=String(crypto.randomInt(1000,10000));if(!nyangRooms.has(c))code=c}
+    if(!code)return say({t:'err',m:'지금은 방이 꽉 찼어요. 잠시 뒤에 다시 해 주세요.'});
+    room=nyang.createRoom(code);nyangRooms.set(code,room)}
+   else if(d.t==='join'){room=nyangRooms.get(String(d.code));
+    if(!room){say({t:'err',m:'그 코드의 방이 없어요. 숫자를 다시 확인해 주세요.'});if(++fails>=5)ws.close();return}}
+   else return;
+   const t=room.join(conn);t.message(JSON.stringify({t:'join',name:d.name,color:d.color}));seat=t;
+  }catch(e){console.error('nyang',e)}});
+ ws.on('close',()=>{if(seat)seat.closed()})}
+setInterval(()=>{for(const[c,r]of nyangRooms)if(!r.size()){r.close();nyangRooms.delete(c)}},3000);
+
+wss.on('connection',(ws,req)=>{
+ if(req.url==='/nyang'){ws.alive=true;ws.on('pong',()=>ws.alive=true);ws.on('error',()=>{});return nyangSocket(ws)}
  let seat=null,fails=0;ws.alive=true;ws.on('pong',()=>ws.alive=true);ws.on('error',()=>{});
  const say=o=>ws.send(JSON.stringify(o));
  const conn={send:s=>ws.send(s),close:()=>ws.terminate(),busy:()=>ws.readyState!==1||ws.bufferedAmount>200000};
