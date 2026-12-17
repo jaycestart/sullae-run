@@ -1,8 +1,8 @@
 /* 누가 범인이냥 — 맵, 규칙, 심판, 봇. 브라우저(혼자 하기)와 Render 서버(온라인)가 이 파일 하나를 같이 쓴다. */
 (function(root){
 'use strict';
-const VER=4,T=48,R=13,SPEED=215,GHOST_SPEED=280,HATS=12,ACCS=8;
-const TAG_TIME=110,TAG_FREEZE=8,TAG_BOOST=1.1;
+const VER=4,T=48,R=13,SPEED=270,GHOST_SPEED=350,HATS=12,ACCS=8;
+const TAG_TIME=85,TAG_FREEZE=8,TAG_BOOST=1.1;
 /* 맵: 5x4 칸 배치(#=방)와 씨앗 값만 적으면 방 크기·복도·가구·임무 자리·환풍구가 똑같이 만들어진다 */
 const DEFS=[
  {name:'해저 연구소',icon:'🌊',seed:11,mask:'####.#####.###########',fx:'bubble',hue:195,sat:32,wall:'#12506b',deep:'#04131f',props:['🐠','🪸','📦','⚙️'],air:['🫧','산소가 새요','산소 밸브'],
