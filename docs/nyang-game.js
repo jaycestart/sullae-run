@@ -79,7 +79,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[
 
 function createRoom(code,opts){
  opts=opts||{};
- const cfg={total:8,imps:2,tasks:4,cool:25,talk:25,vote:30,doctor:1,police:1,map:-1,mode:0,speed:100};
+ const cfg={total:8,imps:2,tasks:4,cool:25,talk:25,vote:30,doctor:1,police:1,map:-1,mode:0,speed:100,time:90};
  let M=MAPS[0],tag=false,tagLeft=0;
  const rate=p=>cfg.speed/100*(tag&&p.role==='imp'?TAG_BOOST:1);
  let players=[],nextId=1,phase='lobby',host=0,time=0,bodies=[],sab=null,sabCool=15,meet=null,eject=null,end=null,netT=0,closed=false,timer=null,last=Date.now(),keepUntil=0,ejectMsg=null,endMsg=null;
@@ -98,7 +98,7 @@ function createRoom(code,opts){
  function place(){const ps=players;ps.forEach((p,i)=>{const a=i/ps.length*Math.PI*2;p.x=M.BUTTON.x+Math.cos(a)*205;p.y=M.BUTTON.y-24+Math.sin(a)*150;if(!M.free(p.x,p.y)){p.x=M.BUTTON.x;p.y=M.BUTTON.y+100}p.vent=-1;p.ep++;p.mt=time;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});if(p.bot){const o=p.ai;p.ai=newAI();if(o&&phase==='meet'){p.ai.sus=o.sus;p.ai.saw=o.saw}}})}
  function start(){
   players=players.filter(p=>!p.bot);
-  M=MAPS[cfg.map<0?rnd(MAPS.length):cfg.map];tag=cfg.mode===1;tagLeft=TAG_TIME+TAG_FREEZE;
+  M=MAPS[cfg.map<0?rnd(MAPS.length):cfg.map];tag=cfg.mode===1;tagLeft=cfg.time+TAG_FREEZE;
   const names=shuffle(BOTNAMES.filter(n=>!players.some(p=>p.name===n)));
   while(players.length<cfg.total)add(names.pop(),rnd(10),null,true);
   const maxImp=players.length<7?1:players.length<9?2:3,n=tag?Math.max(1,Math.min(cfg.imps,maxImp)-1):Math.min(cfg.imps,maxImp);
@@ -116,7 +116,7 @@ function createRoom(code,opts){
   for(const p of players){p.frz=0;if(tag){p.tasks=[];p.cd=0;if(p.role==='imp')p.frz=TAG_FREEZE}}
   bodies=[];sab=null;sabCool=20;meet=eject=end=null;phase='play';place();
   lobby();
-  for(const p of players)send(p,{t:'start',map:M.id,role:p.role,job:p.job,mode:cfg.mode,speed:cfg.speed,mates:tag||p.role==='imp'?players.filter(q=>q.role==='imp').map(q=>q.id):[],tasks:p.tasks,n});
+  for(const p of players)send(p,{t:'start',map:M.id,role:p.role,job:p.job,mode:cfg.mode,speed:cfg.speed,time:cfg.time,mates:tag||p.role==='imp'?players.filter(q=>q.role==='imp').map(q=>q.id):[],tasks:p.tasks,n});
  }
  function progress(){let a=0,b=0;for(const p of players)if(p.role==='crew')for(const t of p.tasks){b++;if(t.done)a++}return b?a/b:0}
  function check(){
@@ -362,7 +362,7 @@ function createRoom(code,opts){
  function resync(q){ // 끊겼다 돌아온 사람에게 지금 상황을 처음부터 다시 알려 준다
   send(q,{t:'you',id:q.id,code,k:q.k,back:true});lobby();
   if(phase==='lobby')return;
-  send(q,{t:'start',back:true,map:M.id,role:q.role,job:q.job,mode:cfg.mode,speed:cfg.speed,mates:tag||q.role==='imp'?players.filter(r=>r.role==='imp').map(r=>r.id):[],tasks:q.tasks,n:0});
+  send(q,{t:'start',back:true,map:M.id,role:q.role,job:q.job,mode:cfg.mode,speed:cfg.speed,time:cfg.time,mates:tag||q.role==='imp'?players.filter(r=>r.role==='imp').map(r=>r.id):[],tasks:q.tasks,n:0});
   q.ep++;q.mt=time;send(q,{t:'pos',x:q.x,y:q.y,ep:q.ep});
   if(!q.alive)send(q,{t:'died',by:0});
   if(phase==='meet'){const left=Math.max(0,meet.t);
@@ -406,7 +406,7 @@ function createRoom(code,opts){
     case'chat':if(time-p.chatT<.6)return;p.chatT=time;return say(p,d.text);
     case'color':if(phase==='lobby'&&COLORS[d.c|0]&&!players.some(q=>q.color===(d.c|0))){p.color=d.c|0;lobby()}return;
     case'look':if(phase==='lobby'){p.hat=Math.max(0,Math.min(HATS-1,d.hat|0));p.acc=Math.max(0,Math.min(ACCS-1,d.acc|0));lobby()}return;
-    case'cfg':if(phase==='lobby'&&p.id===host){const L={total:[Math.max(4,players.length),10],imps:[1,3],tasks:[3,6],cool:[15,45],doctor:[0,1],police:[0,1],map:[-1,MAPS.length-1],mode:[0,1],speed:[75,175]};
+    case'cfg':if(phase==='lobby'&&p.id===host){const L={total:[Math.max(4,players.length),10],imps:[1,3],tasks:[3,6],cool:[15,45],doctor:[0,1],police:[0,1],map:[-1,MAPS.length-1],mode:[0,1],speed:[75,175],talk:[10,90],vote:[15,90],time:[45,300]};
      for(const k in L)if(d[k]!=null)cfg[k]=Math.max(L[k][0],Math.min(L[k][1],d[k]|0));lobby()}return;
     case'start':if(phase==='lobby'&&p.id===host)start();return;
    }}
