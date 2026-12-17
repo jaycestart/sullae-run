@@ -1,86 +1,85 @@
 /* 누가 범인이냥 — 맵, 규칙, 심판, 봇. 브라우저(혼자 하기)와 Render 서버(온라인)가 이 파일 하나를 같이 쓴다. */
 (function(root){
 'use strict';
-const T=48,W=66,H=46,R=13,SPEED=185,GHOST_SPEED=240;
-const ROOMS=[
- {n:'식당',x:25,y:3,w:16,h:11},
- {n:'의무실',x:13,y:6,w:8,h:7},
- {n:'잠수정 도크',x:2,y:2,w:8,h:9},
- {n:'기관실',x:2,y:17,w:10,h:11},
- {n:'발전실',x:2,y:34,w:11,h:10},
- {n:'창고',x:25,y:32,w:14,h:12},
- {n:'관제실',x:28,y:19,w:10,h:8},
- {n:'수조실',x:45,y:5,w:10,h:9},
- {n:'산호 온실',x:54,y:19,w:10,h:10},
- {n:'통신실',x:46,y:35,w:11,h:9},
- {n:'기록실',x:15,y:21,w:8,h:7},
+const VER=3,T=48,R=13,SPEED=215,GHOST_SPEED=280;
+/* 맵: 5x4 칸 배치(#=방)와 씨앗 값만 적으면 방 크기·복도·가구·임무 자리·환풍구가 똑같이 만들어진다 */
+const DEFS=[
+ {name:'해저 연구소',icon:'🌊',seed:11,mask:'####.#####.###########',fx:'bubble',hue:195,sat:32,wall:'#12506b',deep:'#04131f',props:['🐠','🪸','📦','⚙️'],air:['🫧','산소가 새요','산소 밸브'],
+  rooms:['식당','의무실','잠수정 도크','기관실','발전실','창고','관제실','수조실','산호 온실','통신실','기록실','진주 금고','해초 농장','잠수복실','소나실','심해 전망대','세탁실','침실']},
+ {name:'눈보라 산장',icon:'🏔️',seed:23,mask:'.###.###############',fx:'snow',hue:28,sat:30,wall:'#5b3a26',deep:'#0d1420',props:['🪵','🌲','🛷','📦'],air:['🔥','난방이 꺼져 얼어붙어요','보일러'],
+  rooms:['벽난로 거실','주방','스키 창고','서재','다락방','와인 창고','사우나','보일러실','온실','손님방','당구장','장작 헛간','전망 테라스','박제 전시실','세탁실','무전실','식품 저장고','현관']},
+ {name:'사막 유적',icon:'🏜️',seed:37,mask:'#####.####.####.####',fx:'sand',hue:40,sat:42,wall:'#8a6428',deep:'#1c1305',props:['🏺','🌵','🗿','📦'],air:['⏳','모래가 차올라요','모래 수문'],
+  rooms:['왕의 광장','보물방','석상 복도','별 관측소','우물','발굴 캠프','벽화의 방','향료 창고','오아시스','제단','두루마리 방','낙타 우리','해시계 뜰','도굴꾼 굴','시장터','북의 방','등불 창고','거울 방']},
+ {name:'밤의 놀이공원',icon:'🎡',seed:41,mask:'##.##################',fx:'spark',hue:275,sat:34,wall:'#5b2a86',deep:'#0c0618',props:['🎈','🎁','🍿','🎯'],air:['🎢','롤러코스터가 폭주해요','비상 제동기'],
+  rooms:['분수 광장','매표소','회전목마','거울 미로','솜사탕 가게','범퍼카장','관람차 밑','인형 창고','불꽃 무대','사격장','귀신의 집','조종실','분장실','오락실','기념품점','물총 연못','풍선 공방','직원 휴게실','풍차 밑']},
+ {name:'화산 온천',icon:'🌋',seed:58,mask:'####.###############',fx:'ember',hue:8,sat:34,wall:'#7a2a1d',deep:'#150403',props:['🪨','♨️','🪣','📦'],air:['🌋','용암이 올라와요','용암 수문'],
+  rooms:['대온천','탈의실','달걀 삶는 곳','광석 창고','증기 터널','우유 매점','찜질방','펌프실','유황 정원','안마실','전망 다리','수건 창고','탁구장','지열 발전실','약초탕','객실','얼음방','북 치는 방','장독대']},
+ {name:'구름 비행선',icon:'🎈',seed:73,mask:'.##################.',fx:'cloud',hue:215,sat:26,wall:'#3d5a8a',deep:'#0a1530',props:['🧳','🪁','🛢️','📦'],air:['💨','기압이 떨어져요','기압 밸브'],
+  rooms:['연회장','조타실','프로펠러실','지도실','풍선 정비실','화물칸','주방','망루','구름 정원','우편실','객실','악기실','낙하산 창고','기상 관측실','엔진실','도서관','세탁실','갑판']},
 ];
-const HALLS=[[10,7,3,3],[21,8,4,3],[41,8,4,3],[5,11,3,6],[5,28,3,6],[13,38,12,3],[39,38,7,3],
- [31,14,3,5],[31,27,3,5],[23,23,5,3],[12,23,3,3],[38,22,16,3],[49,14,3,8],[50,25,3,10],[57,9,3,10],[55,9,5,3]];
-const walk=new Uint8Array(W*H);
-for(const r of ROOMS.map(r=>[r.x,r.y,r.w,r.h]).concat(HALLS))
- for(let y=r[1];y<r[1]+r[3];y++)for(let x=r[0];x<r[0]+r[2];x++)walk[y*W+x]=1;
-// 가구: 막힌 칸
-const PROPS=[[30,6,6,3,'table'],[6,20,2,4,'engine'],[6,37,3,3,'gen'],[29,36,3,3,'box'],[34,39,2,2,'box'],[49,8,2,3,'tank'],[58,23,2,2,'coral']];
-for(const p of PROPS)for(let y=p[1];y<p[1]+p[3];y++)for(let x=p[0];x<p[0]+p[2];x++)walk[y*W+x]=0;
-const c=(x,y)=>({x:(x+.5)*T,y:(y+.5)*T});
-const STATIONS=[
- {k:'wire',n:'전선 잇기',...c(3,18)},
- {k:'wire',n:'전선 잇기',...c(37,20)},
- {k:'wire',n:'전선 잇기',...c(16,22)},
- {k:'code',n:'출입 코드 입력',...c(20,7)},
- {k:'code',n:'출입 코드 입력',...c(47,36)},
- {k:'upload',n:'자료 전송',...c(55,42)},
- {k:'upload',n:'자료 전송',...c(21,26)},
- {k:'upload',n:'자료 전송',...c(3,3)},
- {k:'valve',n:'밸브 잠그기',...c(10,26)},
- {k:'valve',n:'밸브 잠그기',...c(53,6)},
- {k:'valve',n:'밸브 잠그기',...c(26,42)},
- {k:'fish',n:'생선 배급',...c(39,12)},
- {k:'fish',n:'생선 배급',...c(46,12)},
- {k:'jelly',n:'해파리 쫓기',...c(62,27)},
- {k:'jelly',n:'해파리 쫓기',...c(8,3)},
- {k:'simon',n:'발전기 점검',...c(11,35)},
- {k:'simon',n:'발전기 점검',...c(14,11)},
- {k:'simon',n:'발전기 점검',...c(37,42)},
-];
-const BUTTON=c(33,10);
-const FIX={lights:[{...c(3,42),n:'발전실 두꺼비집'}],air:[{...c(62,20),n:'산호 온실 산소 밸브'},{...c(14,7),n:'의무실 산소 밸브'}]};
-const VENTS=[{...c(19,11),net:0},{...c(21,21),net:0},{...c(28,20),net:0},
- {...c(9,18),net:1},{...c(11,42),net:1},{...c(3,9),net:1},
- {...c(53,12),net:2},{...c(55,27),net:2},{...c(55,36),net:2},
- {...c(26,4),net:3},{...c(37,33),net:3}];
+const KINDS=[['wire','전선 잇기'],['code','출입 코드 입력'],['upload','자료 전송'],['valve','밸브 잠그기'],['fish','생선 배급'],['jelly','해파리 쫓기'],['simon','발전기 점검']];
+function makeMap(def,id){
+ let seed=def.seed;const rand=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ const mix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ const COLS=5,ROWS=4,CW=19,CH=17,W=COLS*CW+2,H=ROWS*CH+2;
+ const cells=[];for(let i=0;i<COLS*ROWS;i++)if(def.mask[i]==='#')cells.push(i);
+ let hub=cells[0],hd=1e9;for(const i of cells){const d=Math.abs(i%COLS-2)+Math.abs((i/COLS|0)-1.4);if(d<hd){hd=d;hub=i}}
+ const order=[hub,...cells.filter(i=>i!==hub)],ROOMS=[],at={};
+ order.forEach((i,k)=>{const cx=1+(i%COLS)*CW+9,cy=1+(i/COLS|0)*CH+8;
+  const w=k?11+2*Math.floor(rand()*3):15,h=k?9+2*Math.floor(rand()*3):13;
+  at[i]={n:def.rooms[k],x:cx-(w>>1),y:cy-(h>>1),w,h,cx,cy};ROOMS.push(at[i])});
+ const pairs=[];for(const i of cells){if(i%COLS<COLS-1&&at[i+1])pairs.push([i,i+1]);if(at[i+COLS])pairs.push([i,i+COLS])}
+ const par={},find=i=>par[i]==null||par[i]===i?i:(par[i]=find(par[i])),HALLS=[];
+ for(const[a,b]of mix(pairs)){const x=find(a),y=find(b);if(x===y&&rand()>.4)continue;if(x!==y)par[x]=y;
+  const A=at[a],B=at[b];HALLS.push(b===a+1?[A.cx,A.cy-1,B.cx-A.cx+1,3]:[A.cx-1,A.cy,3,B.cy-A.cy+1])}
+ const walk=new Uint8Array(W*H),prop=new Uint8Array(W*H),PROPS=[];
+ for(const r of ROOMS.map(r=>[r.x,r.y,r.w,r.h]).concat(HALLS))
+  for(let y=r[1];y<r[1]+r[3];y++)for(let x=r[0];x<r[0]+r[2];x++)walk[y*W+x]=1;
+ ROOMS.forEach((r,k)=>{if(!k||r.h<11)return;
+  for(const[x,y]of mix([[r.x+2,r.y+2],[r.x+r.w-4,r.y+2],[r.x+2,r.y+r.h-4],[r.x+r.w-4,r.y+r.h-4]]).slice(0,1+Math.floor(rand()*3))){
+   PROPS.push([x,y,2,2,def.props[Math.floor(rand()*def.props.length)]]);
+   for(let j=0;j<2;j++)for(let i=0;i<2;i++){walk[(y+j)*W+x+i]=0;prop[(y+j)*W+x+i]=1}}});
+ const c=(x,y)=>({x:(x+.5)*T,y:(y+.5)*T});
+ const corner=(r,n)=>c(n&1?r.x+r.w-2:r.x+1,n&2?r.y+r.h-2:r.y+1);
+ const BUTTON=c(ROOMS[0].cx,ROOMS[0].cy);
+ const outer=ROOMS.slice(1),far=outer.slice().sort((a,b)=>Math.abs(b.cx-ROOMS[0].cx)+Math.abs(b.cy-ROOMS[0].cy)-Math.abs(a.cx-ROOMS[0].cx)-Math.abs(a.cy-ROOMS[0].cy));
+ const fl=far[0],a1=far[1],a2=far.slice(2).sort((p,q)=>Math.abs(q.cx-a1.cx)+Math.abs(q.cy-a1.cy)-Math.abs(p.cx-a1.cx)-Math.abs(p.cy-a1.cy))[0];
+ const FIX={lights:[{...corner(fl,3),n:fl.n+' 두꺼비집'}],air:[a1,a2].map(r=>({...corner(r,3),n:r.n+' '+def.air[2]}))};
+ const VENTS=[];mix(outer).slice(0,12).sort((p,q)=>p.cx-q.cx||p.cy-q.cy).forEach((r,k)=>VENTS.push({...corner(r,0),net:k/3|0}));
+ const slots=[];for(const n of[1,2])for(const r of mix(outer))slots.push(corner(r,n));
+ const STATIONS=slots.slice(0,28).map((p,k)=>({k:KINDS[k%7][0],n:KINDS[k%7][1],...p}));
+ const roomAt=(x,y)=>{const tx=x/T,ty=y/T;for(const r of ROOMS)if(tx>=r.x&&tx<r.x+r.w&&ty>=r.y&&ty<r.y+r.h)return r.n;return '복도'};
+ const solid=(x,y)=>{const tx=Math.floor(x/T),ty=Math.floor(y/T);return tx<0||ty<0||tx>=W||ty>=H||!walk[ty*W+tx]};
+ const free=(x,y,r=R)=>!(solid(x-r,y-r)||solid(x+r,y-r)||solid(x-r,y+r)||solid(x+r,y+r));
+ function move(p,dx,dy,ghost){
+  if(ghost){p.x=Math.max(T,Math.min((W-1)*T,p.x+dx));p.y=Math.max(T,Math.min((H-1)*T,p.y+dy));return}
+  const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/8)||1;
+  for(let i=0;i<n;i++){if(free(p.x+dx/n,p.y))p.x+=dx/n;if(free(p.x,p.y+dy/n))p.y+=dy/n}}
+ function los(a,b){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(d/16);
+  for(let i=1;i<n;i++){const k=Math.floor((a.y+(b.y-a.y)*i/n)/T)*W+Math.floor((a.x+(b.x-a.x)*i/n)/T);if(!walk[k]&&!prop[k])return false}return true}
+ function path(a,b){
+  const s=Math.floor(a.y/T)*W+Math.floor(a.x/T),g=Math.floor(b.y/T)*W+Math.floor(b.x/T);
+  if(s===g)return[{x:b.x,y:b.y}];
+  const prev=new Int32Array(W*H).fill(-1),q=[s];prev[s]=s;
+  for(let h=0;h<q.length&&prev[g]<0;h++){const u=q[h],x=u%W;
+   for(const v of[x>0?u-1:-1,x<W-1?u+1:-1,u-W,u+W])if(v>=0&&v<W*H&&walk[v]&&prev[v]<0){prev[v]=u;q.push(v)}}
+  if(prev[g]<0)return null;
+  const out=[];for(let u=g;u!==s;u=prev[u])out.push(c(u%W,(u/W)|0));
+  out.push(c(s%W,(s/W)|0));out.reverse();out.push({x:b.x,y:b.y});return out}
+ return{id,def,W,H,ROOMS,HALLS,PROPS,walk,prop,STATIONS,BUTTON,FIX,VENTS,roomAt,solid,free,move,los,path};
+}
+const MAPS=DEFS.map(makeMap);
 const COLORS=[['#ef5350','빨강'],['#4a7dff','파랑'],['#38b861','초록'],['#ff8ac6','분홍'],['#ff9f2e','주황'],['#f4d738','노랑'],['#59606e','검정'],['#e9edf3','하양'],['#9b5de5','보라'],['#35d0d6','민트']];
 const BOTNAMES=['치즈','나비','두부','까미','호두','망고','모찌','콩이','보리','감자','라떼','우유'];
-const KILL_R=88,USE_R=78,REPORT_R=150,VISION=330,VISION_DARK=135;
-const roomAt=(x,y)=>{const tx=x/T,ty=y/T;for(const r of ROOMS)if(tx>=r.x&&tx<r.x+r.w&&ty>=r.y&&ty<r.y+r.h)return r.n;return '복도'};
-const solid=(x,y)=>{const tx=Math.floor(x/T),ty=Math.floor(y/T);return tx<0||ty<0||tx>=W||ty>=H||!walk[ty*W+tx]};
-const free=(x,y,r=R)=>!(solid(x-r,y-r)||solid(x+r,y-r)||solid(x-r,y+r)||solid(x+r,y+r));
-function move(p,dx,dy,ghost){
- if(ghost){p.x=Math.max(T,Math.min((W-1)*T,p.x+dx));p.y=Math.max(T,Math.min((H-1)*T,p.y+dy));return}
- const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/8)||1;
- for(let i=0;i<n;i++){if(free(p.x+dx/n,p.y))p.x+=dx/n;if(free(p.x,p.y+dy/n))p.y+=dy/n}
-}
-function los(a,b){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(d/16);
- for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n,k=Math.floor(y/T)*W+Math.floor(x/T);if(!walk[k]&&!isProp(x,y))return false}return true}
-function isProp(x,y){const tx=Math.floor(x/T),ty=Math.floor(y/T);return PROPS.some(p=>tx>=p[0]&&tx<p[0]+p[2]&&ty>=p[1]&&ty<p[1]+p[3])}
+const KILL_R=88,USE_R=78,REPORT_R=150,VISION=350,VISION_DARK=145;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function path(a,b){
- const s=Math.floor(a.y/T)*W+Math.floor(a.x/T),g=Math.floor(b.y/T)*W+Math.floor(b.x/T);
- if(s===g)return[{x:b.x,y:b.y}];
- const prev=new Int32Array(W*H).fill(-1),q=[s];prev[s]=s;
- for(let h=0;h<q.length&&prev[g]<0;h++){const u=q[h],x=u%W;
-  for(const v of[x>0?u-1:-1,x<W-1?u+1:-1,u-W,u+W])if(v>=0&&v<W*H&&walk[v]&&prev[v]<0){prev[v]=u;q.push(v)}}
- if(prev[g]<0)return null;
- const out=[];for(let u=g;u!==s;u=prev[u])out.push(c(u%W,(u/W)|0));
- out.push(c(s%W,(s/W)|0));out.reverse();out.push({x:b.x,y:b.y});return out;
-}
 const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 
 function createRoom(code,opts){
  opts=opts||{};
- const cfg={total:8,imps:2,tasks:5,cool:25,talk:25,vote:30,doctor:1,police:1};
+ const cfg={total:8,imps:2,tasks:4,cool:25,talk:25,vote:30,doctor:1,police:1,map:-1};
+ let M=MAPS[0];
  let players=[],nextId=1,phase='lobby',host=0,time=0,bodies=[],sab=null,sabCool=15,meet=null,eject=null,end=null,netT=0,closed=false,timer=null,last=Date.now(),empty=0;
  const by=id=>players.find(p=>p.id===id);
  const humans=()=>players.filter(p=>!p.bot);
@@ -90,12 +89,13 @@ function createRoom(code,opts){
  const clean=(s,n)=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f​-‏‪-‮]/g,'').trim().slice(0,n);
  const freeColor=want=>{const used=new Set(players.map(p=>p.color));if(!used.has(want)&&COLORS[want])return want;for(let i=0;i<COLORS.length;i++)if(!used.has(i))return i;return 0};
  function add(name,color,conn,bot){
-  const p={id:nextId++,name,color:freeColor(color),conn,bot,x:BUTTON.x,y:BUTTON.y+120,alive:true,role:'crew',tasks:[],cd:0,calls:1,vent:-1,ep:0,face:1,mt:0,ai:null,chatT:0,job:null,used:false,shield:false,checked:null};
+  const p={id:nextId++,name,color:freeColor(color),conn,bot,x:M.BUTTON.x,y:M.BUTTON.y+120,alive:true,role:'crew',tasks:[],cd:0,calls:1,vent:-1,ep:0,face:1,mt:0,ai:null,chatT:0,job:null,used:false,shield:false,checked:null};
   players.push(p);return p}
  function lobby(){all({t:'lobby',code,phase,host,cfg,players:players.map(p=>({id:p.id,name:p.name,color:p.color}))})}
- function place(){const ps=players;ps.forEach((p,i)=>{const a=i/ps.length*Math.PI*2;p.x=BUTTON.x+Math.cos(a)*205;p.y=BUTTON.y-24+Math.sin(a)*150;if(!free(p.x,p.y)){p.x=BUTTON.x;p.y=BUTTON.y+100}p.vent=-1;p.ep++;p.mt=time;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});if(p.bot){const o=p.ai;p.ai=newAI();if(o&&phase==='meet'){p.ai.sus=o.sus;p.ai.saw=o.saw}}})}
+ function place(){const ps=players;ps.forEach((p,i)=>{const a=i/ps.length*Math.PI*2;p.x=M.BUTTON.x+Math.cos(a)*205;p.y=M.BUTTON.y-24+Math.sin(a)*150;if(!M.free(p.x,p.y)){p.x=M.BUTTON.x;p.y=M.BUTTON.y+100}p.vent=-1;p.ep++;p.mt=time;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});if(p.bot){const o=p.ai;p.ai=newAI();if(o&&phase==='meet'){p.ai.sus=o.sus;p.ai.saw=o.saw}}})}
  function start(){
   players=players.filter(p=>!p.bot);
+  M=MAPS[cfg.map<0?rnd(MAPS.length):cfg.map];
   const names=shuffle(BOTNAMES.filter(n=>!players.some(p=>p.name===n)));
   while(players.length<cfg.total)add(names.pop(),rnd(10),null,true);
   const maxImp=players.length<7?1:players.length<9?2:3,n=Math.min(cfg.imps,maxImp);
@@ -103,8 +103,8 @@ function createRoom(code,opts){
   const me0=opts.force&&humans()[0],want=me0&&opts.force();
   if(want==='imp')order=[me0,...order.filter(p=>p!==me0)];else if(want)order=[...order.filter(p=>p!==me0),me0];
   order.forEach((p,i)=>{p.role=i<n?'imp':'crew';p.alive=true;p.calls=1;p.cd=12;
-   const kinds=shuffle(STATIONS.map((s,j)=>j)),seen=new Set(),ts=[];
-   for(const j of kinds){if(ts.length>=cfg.tasks)break;if(seen.has(STATIONS[j].k)&&ts.length<6&&seen.size<6)continue;seen.add(STATIONS[j].k);ts.push({s:j,done:false})}
+   const kinds=shuffle(M.STATIONS.map((s,j)=>j)),seen=new Set(),ts=[];
+   for(const j of kinds){if(ts.length>=cfg.tasks)break;if(seen.has(M.STATIONS[j].k)&&ts.length<6&&seen.size<6)continue;seen.add(M.STATIONS[j].k);ts.push({s:j,done:false})}
    p.tasks=ts;p.job=null;p.used=false;p.shield=false;p.checked=new Set()});
   let jobless=shuffle(order.slice(n));
   if(want==='doctor'||want==='police')jobless=[me0,...jobless.filter(p=>p!==me0)];else if(want==='crew')jobless=jobless.filter(p=>p!==me0);
@@ -112,7 +112,7 @@ function createRoom(code,opts){
   jobs.forEach((j,i)=>{if(jobless[i])jobless[i].job=j});
   bodies=[];sab=null;sabCool=20;meet=eject=end=null;phase='play';place();
   lobby();
-  for(const p of players)send(p,{t:'start',role:p.role,job:p.job,mates:p.role==='imp'?players.filter(q=>q.role==='imp').map(q=>q.id):[],tasks:p.tasks,n});
+  for(const p of players)send(p,{t:'start',map:M.id,role:p.role,job:p.job,mates:p.role==='imp'?players.filter(q=>q.role==='imp').map(q=>q.id):[],tasks:p.tasks,n});
  }
  function progress(){let a=0,b=0;for(const p of players)if(p.role==='crew')for(const t of p.tasks){b++;if(t.done)a++}return b?a/b:0}
  function check(){
@@ -125,20 +125,20 @@ function createRoom(code,opts){
  function finish(win,why){phase='end';sab=null;meet=null;end={t:6};
   all({t:'end',win,why,imps:players.filter(p=>p.role==='imp').map(p=>p.id)})}
  function kill(k,v){
-  if(phase!=='play'||!k.alive||!v||!v.alive||k.role!=='imp'||v.role==='imp'||k.cd>0||k.vent>=0||v.vent>=0||dist(k,v)>KILL_R+25||!los(k,v))return;
+  if(phase!=='play'||!k.alive||!v||!v.alive||k.role!=='imp'||v.role==='imp'||k.cd>0||k.vent>=0||v.vent>=0||dist(k,v)>KILL_R+25||!M.los(k,v))return;
   if(v.shield){v.shield=false;k.cd=cfg.cool*.5;
-   for(const o of players)if(o.bot&&o.alive&&o!==k&&o.role==='crew'&&dist(o,k)<vision(o)&&los(o,k))o.ai.sus[k.id]=(o.ai.sus[k.id]||0)+60;
+   for(const o of players)if(o.bot&&o.alive&&o!==k&&o.role==='crew'&&dist(o,k)<vision(o)&&M.los(o,k))o.ai.sus[k.id]=(o.ai.sus[k.id]||0)+60;
    send(k,{t:'note',m:'🛡️ 의사의 보호막에 막혔어요!'});send(v,{t:'note',m:'💉 누군가 덮쳤지만 의사가 지켜 줬어요!'});
    for(const o of players)if(o.job==='doctor'&&o.alive&&o!==v)send(o,{t:'note',m:'💉 '+v.name+' 고양이를 지켜 냈어요!'});
    return}
-  for(const o of players)if(o.bot&&o.alive&&o!==v&&o!==k&&o.role==='crew'&&dist(o,k)<vision(o)&&los(o,k)){o.ai.sus[k.id]=100;o.ai.saw={id:k.id,what:'kill',at:roomAt(k.x,k.y)}}
-  v.alive=false;bodies.push({id:v.id,color:v.color,x:v.x,y:v.y,at:roomAt(v.x,v.y)});
+  for(const o of players)if(o.bot&&o.alive&&o!==v&&o!==k&&o.role==='crew'&&dist(o,k)<vision(o)&&M.los(o,k)){o.ai.sus[k.id]=100;o.ai.saw={id:k.id,what:'kill',at:M.roomAt(k.x,k.y)}}
+  v.alive=false;bodies.push({id:v.id,color:v.color,x:v.x,y:v.y,at:M.roomAt(v.x,v.y)});
   k.x=v.x;k.y=v.y;k.ep++;k.mt=time;send(k,{t:'pos',x:k.x,y:k.y,ep:k.ep});
   k.cd=cfg.cool;send(v,{t:'died',by:k.id});send(k,{t:'fx',s:'kill'});
   check();
  }
  function ability(p,q){
-  if(phase!=='play'||!p.alive||p.role!=='crew'||!p.job||p.used||!q||q===p||!q.alive||q.vent>=0||dist(p,q)>KILL_R+40||!los(p,q))return;
+  if(phase!=='play'||!p.alive||p.role!=='crew'||!p.job||p.used||!q||q===p||!q.alive||q.vent>=0||dist(p,q)>KILL_R+40||!M.los(p,q))return;
   if(p.job==='police'&&p.checked.has(q.id))return;
   p.used=true;const imp=q.role==='imp';
   if(p.job==='doctor'){q.shield=true;return send(p,{t:'ability',job:'doctor',id:q.id})}
@@ -146,11 +146,11 @@ function createRoom(code,opts){
   if(p.bot){if(imp){p.ai.sus[q.id]=100;p.ai.saw={id:q.id,what:'check'}}else p.ai.sus[q.id]=-60}
  }
  function report(p,b){
-  if(phase!=='play'||!p.alive||p.vent>=0||!b||dist(p,b)>REPORT_R+30||!los(p,b))return;
+  if(phase!=='play'||!p.alive||p.vent>=0||!b||dist(p,b)>REPORT_R+30||!M.los(p,b))return;
   meeting(p,b);
  }
  function button(p){
-  if(phase!=='play'||!p.alive||p.vent>=0||p.calls<1||sab&&sab.k==='air'||dist(p,BUTTON)>USE_R+60||time<8)return;
+  if(phase!=='play'||!p.alive||p.vent>=0||p.calls<1||sab&&sab.k==='air'||dist(p,M.BUTTON)>USE_R+60||time<8)return;
   p.calls--;meeting(p,null);
  }
  function meeting(p,b){
@@ -187,31 +187,31 @@ function createRoom(code,opts){
   all({t:'eject',text,out:out?out.id:0,votes:n,left:living().filter(q=>q.role==='imp').length});
  }
  function sabotage(p,k){
-  if(phase!=='play'||p.role!=='imp'||sab||sabCool>0||!FIX[k])return;
-  sab={k,t:k==='air'?45:0,done:FIX[k].map(()=>false)};
+  if(phase!=='play'||p.role!=='imp'||sab||sabCool>0||!M.FIX[k])return;
+  sab={k,t:k==='air'?75:0,done:M.FIX[k].map(()=>false)};
  }
  function fix(p,i){
-  if(phase!=='play'||!p.alive||!sab||!FIX[sab.k][i]||dist(p,FIX[sab.k][i])>USE_R+40)return;
+  if(phase!=='play'||!p.alive||!sab||!M.FIX[sab.k][i]||dist(p,M.FIX[sab.k][i])>USE_R+40)return;
   sab.done[i]=true;if(sab.done.every(x=>x)){sab=null;sabCool=28}
  }
  function task(p,i){
   if(phase!=='play')return;const t=p.tasks[i];
-  if(!t||t.done||p.role!=='crew'||dist(p,STATIONS[t.s])>USE_R+40)return;
+  if(!t||t.done||p.role!=='crew'||dist(p,M.STATIONS[t.s])>USE_R+40)return;
   t.done=true;send(p,{t:'task',i});check();
  }
  function vent(p,to){
   if(phase!=='play'||!p.alive||p.role!=='imp')return;
-  if(p.vent<0){const i=VENTS.findIndex(v=>dist(p,v)<USE_R+25);if(i<0)return;p.vent=i;sawVent(p)}
+  if(p.vent<0){const i=M.VENTS.findIndex(v=>dist(p,v)<USE_R+25);if(i<0)return;p.vent=i;sawVent(p)}
   else if(to===-1){p.vent=-1;sawVent(p);return}
-  else{const v=VENTS[to];if(!v||v.net!==VENTS[p.vent].net)return;p.vent=to}
-  p.x=VENTS[p.vent].x;p.y=VENTS[p.vent].y;p.ep++;p.mt=time;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});
+  else{const v=M.VENTS[to];if(!v||v.net!==M.VENTS[p.vent].net)return;p.vent=to}
+  p.x=M.VENTS[p.vent].x;p.y=M.VENTS[p.vent].y;p.ep++;p.mt=time;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});
  }
- function sawVent(k){for(const o of players)if(o.bot&&o.alive&&o.role==='crew'&&dist(o,k)<vision(o)&&los(o,k)){o.ai.sus[k.id]=100;o.ai.saw={id:k.id,what:'vent',at:roomAt(k.x,k.y)}}}
+ function sawVent(k){for(const o of players)if(o.bot&&o.alive&&o.role==='crew'&&dist(o,k)<vision(o)&&M.los(o,k)){o.ai.sus[k.id]=100;o.ai.saw={id:k.id,what:'vent',at:M.roomAt(k.x,k.y)}}}
  function vision(p){return p.role==='imp'?VISION*1.2:sab&&sab.k==='lights'?VISION_DARK:VISION}
 
  /* ── 봇 ── */
  function newAI(){return{path:null,goal:null,wait:1+Math.random()*2,sus:{},saw:null,think:0,notice:null,sab:null,flee:0}}
- function goTo(p,pt,goal){p.ai.path=path(p,pt);p.ai.goal=goal;if(!p.ai.path)p.ai.goal=null}
+ function goTo(p,pt,goal){p.ai.path=M.path(p,pt);p.ai.goal=goal;if(!p.ai.path)p.ai.goal=null}
  function follow(p,dt){
   const a=p.ai;if(!a.path||!a.path.length)return true;
   let left=(p.alive?SPEED*.93:GHOST_SPEED)*dt;
@@ -223,29 +223,29 @@ function createRoom(code,opts){
  function botTick(p,dt){
   const a=p.ai;a.think-=dt;
   if(p.alive&&p.role==='crew'){
-   const b=bodies.find(b=>dist(p,b)<Math.min(vision(p),280)&&los(p,b));
+   const b=bodies.find(b=>dist(p,b)<Math.min(vision(p),280)&&M.los(p,b));
    if(b){if(a.notice==null){a.notice=.6+Math.random()*1.2;
-     for(const q of living())if(q!==p&&q.vent<0&&dist(q,b)<230&&los(p,q))a.sus[q.id]=(a.sus[q.id]||0)+28}
+     for(const q of living())if(q!==p&&q.vent<0&&dist(q,b)<230&&M.los(p,q))a.sus[q.id]=(a.sus[q.id]||0)+28}
     a.notice-=dt;
     if(dist(p,b)<REPORT_R){if(a.notice<=0)return report(p,b)}
     else if(a.goal!=='body')goTo(p,b,'body');
    }else a.notice=null;
    if(sab&&a.goal!=='fix'&&a.goal!=='body'&&a.think<=0){a.think=1;
     const need=sab.done.map((d,i)=>d?-1:i).filter(i=>i>=0);
-    if(need.length&&(sab.k==='air'?Math.random()<.7:Math.random()<.35)){const i=need.sort((x,y)=>dist(p,FIX[sab.k][x])-dist(p,FIX[sab.k][y]))[0];goTo(p,FIX[sab.k][i],'fix');a.fix=i}}
+    if(need.length&&(sab.k==='air'?Math.random()<.7:Math.random()<.35)){const i=need.sort((x,y)=>dist(p,M.FIX[sab.k][x])-dist(p,M.FIX[sab.k][y]))[0];goTo(p,M.FIX[sab.k][i],'fix');a.fix=i}}
   }
   if(p.alive&&p.job&&!p.used&&p.role==='crew'&&time>12){a.abT=(a.abT||0)-dt;
    if(a.abT<=0){a.abT=.5;
-    const near=living().filter(q=>q!==p&&q.vent<0&&!(p.job==='police'&&p.checked.has(q.id))&&dist(p,q)<KILL_R+20&&los(p,q));
+    const near=living().filter(q=>q!==p&&q.vent<0&&!(p.job==='police'&&p.checked.has(q.id))&&dist(p,q)<KILL_R+20&&M.los(p,q));
     if(near.length&&Math.random()<.25)ability(p,pick(near))}}
   if(p.role==='imp'&&p.alive){
    if(p.vent>=0){p.vent=-1}
    if(p.cd<=0){a.lust=(a.lust==null?3+Math.random()*10:a.lust)-dt}
    if(p.cd<=0&&a.lust<=0&&a.think<=0){a.think=.35;
-    for(const v of living())if(v.role==='crew'&&dist(p,v)<KILL_R&&los(p,v)){
-     const wit=living().filter(o=>o!==v&&o.role==='crew'&&dist(o,p)<VISION*.95&&los(o,p)).length;
+    for(const v of living())if(v.role==='crew'&&dist(p,v)<KILL_R&&M.los(p,v)){
+     const wit=living().filter(o=>o!==v&&o.role==='crew'&&dist(o,p)<VISION*.95&&M.los(o,p)).length;
      if(!wit||wit===1&&Math.random()<.012){kill(p,v);a.lust=null;
-      const far=pick(STATIONS);goTo(p,far,'flee');a.wait=0;return}}
+      const far=pick(M.STATIONS);goTo(p,far,'flee');a.wait=0;return}}
    }
    if(!sab&&sabCool<=0&&Math.random()<dt*.025)sabotage(p,Math.random()<.5?'air':'lights');
    if(p.cd<=0&&a.lust<=0&&a.goal!=='hunt'&&a.goal!=='flee'){const vs=living().filter(q=>q.role==='crew');
@@ -259,10 +259,10 @@ function createRoom(code,opts){
   if(a.goal==='fix'){a.wait=2.2;return}
   if(a.goal==='task'){a.wait=2.8+Math.random()*2.4;return}
   if(a.goal==='call'){a.goal=null;if(a.saw&&by(a.saw.id)&&by(a.saw.id).alive)button(p);return}
-  if(p.alive&&p.role==='crew'&&a.saw&&p.calls>0&&by(a.saw.id)&&by(a.saw.id).alive&&time>8)return goTo(p,{x:BUTTON.x,y:BUTTON.y+100},'call');
+  if(p.alive&&p.role==='crew'&&a.saw&&p.calls>0&&by(a.saw.id)&&by(a.saw.id).alive&&time>8)return goTo(p,{x:M.BUTTON.x,y:M.BUTTON.y+100},'call');
   const todo=p.tasks.filter(t=>!t.done);
-  if(todo.length&&p.role==='crew'){const t=todo.sort((x,y)=>dist(p,STATIONS[x.s])-dist(p,STATIONS[y.s]))[rnd(Math.min(2,todo.length))];a.ts=t.s;goTo(p,STATIONS[t.s],'task')}
-  else{const s=rnd(STATIONS.length);a.ts=-1;goTo(p,STATIONS[s],p.role==='imp'?'task':'roam')}
+  if(todo.length&&p.role==='crew'){const t=todo.sort((x,y)=>dist(p,M.STATIONS[x.s])-dist(p,M.STATIONS[y.s]))[rnd(Math.min(2,todo.length))];a.ts=t.s;goTo(p,M.STATIONS[t.s],'task')}
+  else{const s=rnd(M.STATIONS.length);a.ts=-1;goTo(p,M.STATIONS[s],p.role==='imp'?'task':'roam')}
  }
  function planTalk(){
   const alive=living(),body=meet.body,at=body?body.at:null;
@@ -328,6 +328,7 @@ function createRoom(code,opts){
   function message(s){
    let d;try{d=JSON.parse(s)}catch(e){return}if(!d||typeof d!=='object')return;
    if(!p){if(d.t!=='join')return;
+    if(d.v!==VER){conn.send(JSON.stringify({t:'err',m:'게임이 새로워졌어요. 화면을 새로고침한 뒤 다시 들어와 주세요.'}));return}
     if(phase!=='lobby'){conn.send(JSON.stringify({t:'err',m:'지금 경기 중인 방이에요. 끝난 뒤에 들어와 주세요.'}));return}
     if(players.length>=10){conn.send(JSON.stringify({t:'err',m:'방이 꽉 찼어요.'}));return}
     let name=clean(d.name,10)||'냥이';while(players.some(q=>q.name===name))name+=rnd(10);
@@ -337,7 +338,7 @@ function createRoom(code,opts){
    switch(d.t){
     case'm':{if(phase!=='play'||d.ep!==p.ep||p.vent>=0)return;const x=+d.x,y=+d.y;if(!isFinite(x)||!isFinite(y))return;
      const dt=Math.min(1,time-p.mt)+.25,sp=p.alive?SPEED:GHOST_SPEED;
-     if(Math.hypot(x-p.x,y-p.y)>sp*dt*1.4+20||p.alive&&!free(x,y,R-2)){p.ep++;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});return}
+     if(Math.hypot(x-p.x,y-p.y)>sp*dt*1.4+20||p.alive&&!M.free(x,y,R-2)){p.ep++;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});return}
      if(x!==p.x)p.face=x>p.x?1:-1;p.x=x;p.y=y;p.mt=time;return}
     case'kill':return kill(p,by(d.id|0));
     case'ability':return ability(p,by(d.id|0));
@@ -350,7 +351,7 @@ function createRoom(code,opts){
     case'vote':return vote(p,d.to|0);
     case'chat':if(time-p.chatT<.6)return;p.chatT=time;return say(p,d.text);
     case'color':if(phase==='lobby'&&COLORS[d.c|0]&&!players.some(q=>q.color===(d.c|0))){p.color=d.c|0;lobby()}return;
-    case'cfg':if(phase==='lobby'&&p.id===host){const L={total:[Math.max(4,players.length),10],imps:[1,3],tasks:[3,6],cool:[15,45],doctor:[0,1],police:[0,1]};
+    case'cfg':if(phase==='lobby'&&p.id===host){const L={total:[Math.max(4,players.length),10],imps:[1,3],tasks:[3,6],cool:[15,45],doctor:[0,1],police:[0,1],map:[-1,MAPS.length-1]};
      for(const k in L)if(d[k]!=null)cfg[k]=Math.max(L[k][0],Math.min(L[k][1],d[k]|0));lobby()}return;
     case'start':if(phase==='lobby'&&p.id===host)start();return;
    }}
@@ -364,8 +365,8 @@ function createRoom(code,opts){
  }
  if(!opts.manual)timer=setInterval(()=>{const n=Date.now(),dt=Math.min(.1,(n-last)/1000);last=n;tick(dt)},33);
  return{join,tick,cfg,close(){closed=true;clearInterval(timer);for(const p of players)if(p.conn&&p.conn.close)p.conn.close()},size:()=>humans().length,
-  _:{get players(){return players},get phase(){return phase},get bodies(){return bodies},get sab(){return sab},get end(){return end},start,add,kill,report,button,sabotage,fix,task,vent,vote,ability,meeting}};
+  _:{get M(){return M},get players(){return players},get phase(){return phase},get bodies(){return bodies},get sab(){return sab},get end(){return end},start,add,kill,report,button,sabotage,fix,task,vent,vote,ability,meeting}};
 }
-const API={T,W,H,R,SPEED,GHOST_SPEED,ROOMS,HALLS,PROPS,walk,STATIONS,BUTTON,FIX,VENTS,COLORS,KILL_R,USE_R,REPORT_R,VISION,VISION_DARK,roomAt,solid,free,move,los,dist,path,createRoom};
+const API={VER,T,R,SPEED,GHOST_SPEED,MAPS,COLORS,KILL_R,USE_R,REPORT_R,VISION,VISION_DARK,dist,createRoom};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.NYANG=API;
 })(typeof self!=='undefined'?self:this);
