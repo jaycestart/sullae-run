@@ -1,7 +1,8 @@
 /* 누가 범인이냥 — 맵, 규칙, 심판, 봇. 브라우저(혼자 하기)와 Render 서버(온라인)가 이 파일 하나를 같이 쓴다. */
 (function(root){
 'use strict';
-const VER=3,T=48,R=13,SPEED=215,GHOST_SPEED=280;
+const VER=4,T=48,R=13,SPEED=215,GHOST_SPEED=280,HATS=12,ACCS=8;
+const TAG_TIME=110,TAG_FREEZE=8,TAG_BOOST=1.1;
 /* 맵: 5x4 칸 배치(#=방)와 씨앗 값만 적으면 방 크기·복도·가구·임무 자리·환풍구가 똑같이 만들어진다 */
 const DEFS=[
  {name:'해저 연구소',icon:'🌊',seed:11,mask:'####.#####.###########',fx:'bubble',hue:195,sat:32,wall:'#12506b',deep:'#04131f',props:['🐠','🪸','📦','⚙️'],air:['🫧','산소가 새요','산소 밸브'],
@@ -78,8 +79,9 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[
 
 function createRoom(code,opts){
  opts=opts||{};
- const cfg={total:8,imps:2,tasks:4,cool:25,talk:25,vote:30,doctor:1,police:1,map:-1};
- let M=MAPS[0];
+ const cfg={total:8,imps:2,tasks:4,cool:25,talk:25,vote:30,doctor:1,police:1,map:-1,mode:0,speed:100};
+ let M=MAPS[0],tag=false,tagLeft=0;
+ const rate=p=>cfg.speed/100*(tag&&p.role==='imp'?TAG_BOOST:1);
  let players=[],nextId=1,phase='lobby',host=0,time=0,bodies=[],sab=null,sabCool=15,meet=null,eject=null,end=null,netT=0,closed=false,timer=null,last=Date.now(),empty=0;
  const by=id=>players.find(p=>p.id===id);
  const humans=()=>players.filter(p=>!p.bot);
@@ -89,16 +91,16 @@ function createRoom(code,opts){
  const clean=(s,n)=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f​-‏‪-‮]/g,'').trim().slice(0,n);
  const freeColor=want=>{const used=new Set(players.map(p=>p.color));if(!used.has(want)&&COLORS[want])return want;for(let i=0;i<COLORS.length;i++)if(!used.has(i))return i;return 0};
  function add(name,color,conn,bot){
-  const p={id:nextId++,name,color:freeColor(color),conn,bot,x:M.BUTTON.x,y:M.BUTTON.y+120,alive:true,role:'crew',tasks:[],cd:0,calls:1,vent:-1,ep:0,face:1,mt:0,ai:null,chatT:0,job:null,used:false,shield:false,checked:null};
+  const p={id:nextId++,name,color:freeColor(color),conn,bot,x:M.BUTTON.x,y:M.BUTTON.y+120,alive:true,role:'crew',tasks:[],cd:0,calls:1,vent:-1,ep:0,face:1,mt:0,ai:null,chatT:0,job:null,used:false,shield:false,checked:null,hat:bot?rnd(HATS):0,acc:bot&&rnd(2)?rnd(ACCS):0,frz:0};
   players.push(p);return p}
- function lobby(){all({t:'lobby',code,phase,host,cfg,players:players.map(p=>({id:p.id,name:p.name,color:p.color}))})}
+ function lobby(){all({t:'lobby',code,phase,host,cfg,players:players.map(p=>({id:p.id,name:p.name,color:p.color,hat:p.hat,acc:p.acc}))})}
  function place(){const ps=players;ps.forEach((p,i)=>{const a=i/ps.length*Math.PI*2;p.x=M.BUTTON.x+Math.cos(a)*205;p.y=M.BUTTON.y-24+Math.sin(a)*150;if(!M.free(p.x,p.y)){p.x=M.BUTTON.x;p.y=M.BUTTON.y+100}p.vent=-1;p.ep++;p.mt=time;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});if(p.bot){const o=p.ai;p.ai=newAI();if(o&&phase==='meet'){p.ai.sus=o.sus;p.ai.saw=o.saw}}})}
  function start(){
   players=players.filter(p=>!p.bot);
-  M=MAPS[cfg.map<0?rnd(MAPS.length):cfg.map];
+  M=MAPS[cfg.map<0?rnd(MAPS.length):cfg.map];tag=cfg.mode===1;tagLeft=TAG_TIME+TAG_FREEZE;
   const names=shuffle(BOTNAMES.filter(n=>!players.some(p=>p.name===n)));
   while(players.length<cfg.total)add(names.pop(),rnd(10),null,true);
-  const maxImp=players.length<7?1:players.length<9?2:3,n=Math.min(cfg.imps,maxImp);
+  const maxImp=players.length<7?1:players.length<9?2:3,n=tag?Math.max(1,Math.min(cfg.imps,maxImp)-1):Math.min(cfg.imps,maxImp);
   let order=shuffle(players);
   const me0=opts.force&&humans()[0],want=me0&&opts.force();
   if(want==='imp')order=[me0,...order.filter(p=>p!==me0)];else if(want)order=[...order.filter(p=>p!==me0),me0];
@@ -109,22 +111,30 @@ function createRoom(code,opts){
   let jobless=shuffle(order.slice(n));
   if(want==='doctor'||want==='police')jobless=[me0,...jobless.filter(p=>p!==me0)];else if(want==='crew')jobless=jobless.filter(p=>p!==me0);
   const jobs=['doctor','police'].filter(j=>cfg[j]).sort((a,b)=>(b===want)-(a===want));
-  jobs.forEach((j,i)=>{if(jobless[i])jobless[i].job=j});
+  if(!tag)jobs.forEach((j,i)=>{if(jobless[i])jobless[i].job=j});
+  for(const p of players){p.frz=0;if(tag){p.tasks=[];p.cd=0;if(p.role==='imp')p.frz=TAG_FREEZE}}
   bodies=[];sab=null;sabCool=20;meet=eject=end=null;phase='play';place();
   lobby();
-  for(const p of players)send(p,{t:'start',map:M.id,role:p.role,job:p.job,mates:p.role==='imp'?players.filter(q=>q.role==='imp').map(q=>q.id):[],tasks:p.tasks,n});
+  for(const p of players)send(p,{t:'start',map:M.id,role:p.role,job:p.job,mode:cfg.mode,speed:cfg.speed,mates:tag||p.role==='imp'?players.filter(q=>q.role==='imp').map(q=>q.id):[],tasks:p.tasks,n});
  }
  function progress(){let a=0,b=0;for(const p of players)if(p.role==='crew')for(const t of p.tasks){b++;if(t.done)a++}return b?a/b:0}
  function check(){
   if(phase==='end'||phase==='lobby')return;
   const imp=living().filter(p=>p.role==='imp').length,crew=living().length-imp;
+  if(tag){if(!crew)return finish('imp','술래가 모두를 잡았어요');if(!imp)return finish('crew','술래가 모두 나갔어요');return}
   if(!imp)return finish('crew','범인 고양이를 모두 찾아냈어요');
   if(imp>=crew)return finish('imp','범인들이 연구소를 차지했어요');
   if(progress()>=1)return finish('crew','모든 임무를 끝냈어요');
  }
  function finish(win,why){phase='end';sab=null;meet=null;end={t:6};
   all({t:'end',win,why,imps:players.filter(p=>p.role==='imp').map(p=>p.id)})}
+ function catchCat(k,v){
+  if(phase!=='play'||!v||k.role!=='imp'||v.role!=='crew'||k.frz>0||k.cd>0||dist(k,v)>KILL_R+25||!M.los(k,v))return;
+  v.role='imp';v.frz=2.5;k.cd=.8;if(v.bot)v.ai=newAI();
+  all({t:'tagged',id:v.id,by:k.id});check();
+ }
  function kill(k,v){
+  if(tag)return catchCat(k,v);
   if(phase!=='play'||!k.alive||!v||!v.alive||k.role!=='imp'||v.role==='imp'||k.cd>0||k.vent>=0||v.vent>=0||dist(k,v)>KILL_R+25||!M.los(k,v))return;
   if(v.shield){v.shield=false;k.cd=cfg.cool*.5;
    for(const o of players)if(o.bot&&o.alive&&o!==k&&o.role==='crew'&&dist(o,k)<vision(o)&&M.los(o,k))o.ai.sus[k.id]=(o.ai.sus[k.id]||0)+60;
@@ -138,7 +148,7 @@ function createRoom(code,opts){
   check();
  }
  function ability(p,q){
-  if(phase!=='play'||!p.alive||p.role!=='crew'||!p.job||p.used||!q||q===p||!q.alive||q.vent>=0||dist(p,q)>KILL_R+40||!M.los(p,q))return;
+  if(phase!=='play'||tag||!p.alive||p.role!=='crew'||!p.job||p.used||!q||q===p||!q.alive||q.vent>=0||dist(p,q)>KILL_R+40||!M.los(p,q))return;
   if(p.job==='police'&&p.checked.has(q.id))return;
   p.used=true;const imp=q.role==='imp';
   if(p.job==='doctor'){q.shield=true;return send(p,{t:'ability',job:'doctor',id:q.id})}
@@ -146,11 +156,11 @@ function createRoom(code,opts){
   if(p.bot){if(imp){p.ai.sus[q.id]=100;p.ai.saw={id:q.id,what:'check'}}else p.ai.sus[q.id]=-60}
  }
  function report(p,b){
-  if(phase!=='play'||!p.alive||p.vent>=0||!b||dist(p,b)>REPORT_R+30||!M.los(p,b))return;
+  if(phase!=='play'||tag||!p.alive||p.vent>=0||!b||dist(p,b)>REPORT_R+30||!M.los(p,b))return;
   meeting(p,b);
  }
  function button(p){
-  if(phase!=='play'||!p.alive||p.vent>=0||p.calls<1||sab&&sab.k==='air'||dist(p,M.BUTTON)>USE_R+60||time<8)return;
+  if(phase!=='play'||tag||!p.alive||p.vent>=0||p.calls<1||sab&&sab.k==='air'||dist(p,M.BUTTON)>USE_R+60||time<8)return;
   p.calls--;meeting(p,null);
  }
  function meeting(p,b){
@@ -187,7 +197,7 @@ function createRoom(code,opts){
   all({t:'eject',text,out:out?out.id:0,votes:n,left:living().filter(q=>q.role==='imp').length});
  }
  function sabotage(p,k){
-  if(phase!=='play'||p.role!=='imp'||sab||sabCool>0||!M.FIX[k])return;
+  if(phase!=='play'||tag||p.role!=='imp'||sab||sabCool>0||!M.FIX[k])return;
   sab={k,t:k==='air'?75:0,done:M.FIX[k].map(()=>false)};
  }
  function fix(p,i){
@@ -200,7 +210,7 @@ function createRoom(code,opts){
   t.done=true;send(p,{t:'task',i});check();
  }
  function vent(p,to){
-  if(phase!=='play'||!p.alive||p.role!=='imp')return;
+  if(phase!=='play'||tag||!p.alive||p.role!=='imp')return;
   if(p.vent<0){const i=M.VENTS.findIndex(v=>dist(p,v)<USE_R+25);if(i<0)return;p.vent=i;sawVent(p)}
   else if(to===-1){p.vent=-1;sawVent(p);return}
   else{const v=M.VENTS[to];if(!v||v.net!==M.VENTS[p.vent].net)return;p.vent=to}
@@ -214,13 +224,33 @@ function createRoom(code,opts){
  function goTo(p,pt,goal){p.ai.path=M.path(p,pt);p.ai.goal=goal;if(!p.ai.path)p.ai.goal=null}
  function follow(p,dt){
   const a=p.ai;if(!a.path||!a.path.length)return true;
-  let left=(p.alive?SPEED*.93:GHOST_SPEED)*dt;
+  let left=(p.alive?SPEED*.93:GHOST_SPEED)*rate(p)*dt;
   while(left>0&&a.path.length){const w=a.path[0],d=dist(p,w);
    if(d<=left){p.x=w.x;p.y=w.y;left-=d;a.path.shift()}
    else{if(w.x!==p.x)p.face=w.x>p.x?1:-1;p.x+=(w.x-p.x)/d*left;p.y+=(w.y-p.y)/d*left;left=0}}
   return !a.path.length;
  }
+ function tagBot(p,dt){
+  const a=p.ai;a.think-=dt;
+  if(p.frz>0)return;
+  if(p.role==='imp'){
+   let best=null,bd=1e9;
+   for(const q of players)if(q.role==='crew'){const d=dist(p,q);if(d<bd&&d<vision(p)&&M.los(p,q))bd=d,best=q}
+   if(best){if(bd<KILL_R){if(a.lust==null)a.lust=.25+Math.random()*.5;a.lust-=dt;if(a.lust<=0){a.lust=null;catchCat(p,best)}}
+    if(a.think<=0){a.think=.35;goTo(p,best,'chase')}}
+   else if(!a.path||!a.path.length)goTo(p,pick(M.STATIONS),'search');
+  }else if(a.think<=0){a.think=.4;
+   let near=null,nd=1e9;
+   for(const q of players)if(q.role==='imp'){const d=dist(p,q);if(d<nd&&d<vision(p)*.92&&M.los(p,q))nd=d,near=q}
+   if(near){if(a.goal!=='flee'||!a.path||a.path.length<3){let to=null,sc=-1e9;
+     for(let k=0;k<7;k++){const c=pick(M.STATIONS),v=dist(c,near)-dist(c,p)*.6;if(v>sc)sc=v,to=c}
+     goTo(p,to,'flee')}}
+   else if(!a.path||!a.path.length){if(Math.random()<.2)goTo(p,pick(M.STATIONS),'hide')}
+  }
+  follow(p,dt);
+ }
  function botTick(p,dt){
+  if(tag)return tagBot(p,dt);
   const a=p.ai;a.think-=dt;
   if(p.alive&&p.role==='crew'){
    const b=bodies.find(b=>dist(p,b)<Math.min(vision(p),280)&&M.los(p,b));
@@ -300,10 +330,15 @@ function createRoom(code,opts){
   if(meet.t<=0)tally();
  }
 
+ function hint(p){ // 술래에게는 9초마다 2.5초 동안 가장 가까운 고양이 위치를 알려 준다
+  if(p.role!=='imp'||p.frz>0||tagLeft%9>2.5)return 0;
+  let b=null,bd=1e9;for(const q of players)if(q.role==='crew'){const d=dist(p,q);if(d<bd)bd=d,b=q}
+  return b?[Math.round(b.x),Math.round(b.y)]:0}
  function tick(dt){
   if(closed)return;time+=dt;
   if(phase==='play'){
-   for(const p of players){if(p.cd>0&&p.vent<0)p.cd=Math.max(0,p.cd-dt)}
+   for(const p of players){if(p.cd>0&&p.vent<0)p.cd=Math.max(0,p.cd-dt);if(p.frz>0)p.frz=Math.max(0,p.frz-dt)}
+   if(tag){tagLeft-=dt;if(tagLeft<=0)return finish('crew','끝까지 도망친 고양이가 있어요')}
    if(sabCool>0&&!sab)sabCool-=dt;
    if(sab&&sab.k==='air'){sab.t-=dt;if(sab.t<=0)return finish('imp','연구소의 산소가 떨어졌어요')}
    for(const p of players){if(p.bot&&phase==='play')botTick(p,dt)}
@@ -320,7 +355,7 @@ function createRoom(code,opts){
     const vr=vision(p)+50,see=q=>!p.alive||q===p||dist(p,q)<vr;
     const ps=[];for(const q of players){if(q===p||!see(q))continue;if(p.alive&&(!q.alive||q.vent>=0))continue;if(q.vent>=0)continue;ps.push([q.id,Math.round(q.x),Math.round(q.y),q.alive?1:0])}
     send(p,{t:'s',p:ps,b:bodies.filter(see).map(b=>[b.id,Math.round(b.x),Math.round(b.y)]),pr:Math.round(progress()*1000)/1000,
-     cd:Math.ceil(p.cd*10)/10,sab:sab?{k:sab.k,t:Math.ceil(sab.t),done:sab.done}:null,sc:p.role==='imp'?Math.max(0,Math.ceil(sabCool)):0,v:p.vent,calls:p.calls,ab:p.job&&!p.used?1:0});
+     cd:Math.ceil(p.cd*10)/10,sab:sab?{k:sab.k,t:Math.ceil(sab.t),done:sab.done}:null,sc:p.role==='imp'?Math.max(0,Math.ceil(sabCool)):0,v:p.vent,calls:p.calls,ab:p.job&&!p.used?1:0,tag:tag?[Math.ceil(tagLeft),players.filter(q=>q.role==='crew').length,Math.ceil(p.frz*10)/10,hint(p)]:0});
    }}
  }
  function join(conn){
@@ -332,12 +367,13 @@ function createRoom(code,opts){
     if(phase!=='lobby'){conn.send(JSON.stringify({t:'err',m:'지금 경기 중인 방이에요. 끝난 뒤에 들어와 주세요.'}));return}
     if(players.length>=10){conn.send(JSON.stringify({t:'err',m:'방이 꽉 찼어요.'}));return}
     let name=clean(d.name,10)||'냥이';while(players.some(q=>q.name===name))name+=rnd(10);
-    p=add(name,d.color|0,conn,false);if(!by(host)||by(host).bot)host=p.id;
+    p=add(name,d.color|0,conn,false);p.hat=Math.max(0,Math.min(HATS-1,d.hat|0));p.acc=Math.max(0,Math.min(ACCS-1,d.acc|0));if(!by(host)||by(host).bot)host=p.id;
     if(cfg.total<players.length)cfg.total=players.length;
     send(p,{t:'you',id:p.id,code});lobby();return}
    switch(d.t){
     case'm':{if(phase!=='play'||d.ep!==p.ep||p.vent>=0)return;const x=+d.x,y=+d.y;if(!isFinite(x)||!isFinite(y))return;
-     const dt=Math.min(1,time-p.mt)+.25,sp=p.alive?SPEED:GHOST_SPEED;
+     if(p.frz>0){p.mt=time;if(Math.hypot(x-p.x,y-p.y)>12){p.ep++;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep})}return}
+     const dt=Math.min(1,time-p.mt)+.25,sp=(p.alive?SPEED:GHOST_SPEED)*rate(p);
      if(Math.hypot(x-p.x,y-p.y)>sp*dt*1.4+20||p.alive&&!M.free(x,y,R-2)){p.ep++;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep});return}
      if(x!==p.x)p.face=x>p.x?1:-1;p.x=x;p.y=y;p.mt=time;return}
     case'kill':return kill(p,by(d.id|0));
@@ -351,7 +387,8 @@ function createRoom(code,opts){
     case'vote':return vote(p,d.to|0);
     case'chat':if(time-p.chatT<.6)return;p.chatT=time;return say(p,d.text);
     case'color':if(phase==='lobby'&&COLORS[d.c|0]&&!players.some(q=>q.color===(d.c|0))){p.color=d.c|0;lobby()}return;
-    case'cfg':if(phase==='lobby'&&p.id===host){const L={total:[Math.max(4,players.length),10],imps:[1,3],tasks:[3,6],cool:[15,45],doctor:[0,1],police:[0,1],map:[-1,MAPS.length-1]};
+    case'look':if(phase==='lobby'){p.hat=Math.max(0,Math.min(HATS-1,d.hat|0));p.acc=Math.max(0,Math.min(ACCS-1,d.acc|0));lobby()}return;
+    case'cfg':if(phase==='lobby'&&p.id===host){const L={total:[Math.max(4,players.length),10],imps:[1,3],tasks:[3,6],cool:[15,45],doctor:[0,1],police:[0,1],map:[-1,MAPS.length-1],mode:[0,1],speed:[75,175]};
      for(const k in L)if(d[k]!=null)cfg[k]=Math.max(L[k][0],Math.min(L[k][1],d[k]|0));lobby()}return;
     case'start':if(phase==='lobby'&&p.id===host)start();return;
    }}
@@ -367,6 +404,6 @@ function createRoom(code,opts){
  return{join,tick,cfg,close(){closed=true;clearInterval(timer);for(const p of players)if(p.conn&&p.conn.close)p.conn.close()},size:()=>humans().length,
   _:{get M(){return M},get players(){return players},get phase(){return phase},get bodies(){return bodies},get sab(){return sab},get end(){return end},start,add,kill,report,button,sabotage,fix,task,vent,vote,ability,meeting}};
 }
-const API={VER,T,R,SPEED,GHOST_SPEED,MAPS,COLORS,KILL_R,USE_R,REPORT_R,VISION,VISION_DARK,dist,createRoom};
+const API={VER,HATS,ACCS,TAG_BOOST,T,R,SPEED,GHOST_SPEED,MAPS,COLORS,KILL_R,USE_R,REPORT_R,VISION,VISION_DARK,dist,createRoom};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.NYANG=API;
 })(typeof self!=='undefined'?self:this);

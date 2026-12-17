@@ -33,7 +33,7 @@ function nyangSocket(ws){
    else if(d.t==='join'){room=nyangRooms.get(String(d.code));
     if(!room){say({t:'err',m:'그 코드의 방이 없어요. 숫자를 다시 확인해 주세요.'});if(++fails>=5)ws.close();return}}
    else return;
-   const t=room.join(conn);t.message(JSON.stringify({t:'join',name:d.name,color:d.color,v:d.v}));seat=t;
+   const t=room.join(conn);t.message(JSON.stringify({t:'join',name:d.name,color:d.color,hat:d.hat,acc:d.acc,v:d.v}));seat=t;
   }catch(e){console.error('nyang',e)}});
  ws.on('close',()=>{if(seat)seat.closed()})}
 setInterval(()=>{for(const[c,r]of nyangRooms)if(!r.size()){r.close();nyangRooms.delete(c)}},3000);
