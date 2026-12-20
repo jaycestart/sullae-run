@@ -120,8 +120,9 @@ function createRoom(code,opts){
   const jobs=['doctor','police'].filter(j=>cfg[j]).sort((a,b)=>(b===want)-(a===want));
   if(!tag)jobs.forEach((j,i)=>{if(jobless[i])jobless[i].job=j});
   for(const p of players){p.frz=0;p.hid=-1;if(tag){p.tasks=[];p.cd=0;if(p.role==='imp')p.frz=hide?cfg.hide:TAG_FREEZE}}
-  bodies=[];sab=null;sabCool=20;meet=eject=end=null;phase='play';place();
-  lobby();
+  bodies=[];sab=null;sabCool=20;meet=eject=end=null;phase='play';for(const p of players)if(p.gone){p.gone=0;p.bot=true} // 끊긴 사람은 돌아올 때까지 봇이 맡는다
+  if(!by(host)||by(host).bot){const h=humans()[0];host=h?h.id:0}
+  place();lobby();
   for(const p of players)send(p,{t:'start',map:M.id,role:p.role,job:p.job,mode:cfg.mode,speed:cfg.speed,time:hide?cfg.htime:cfg.time,wait:hide?cfg.hide:TAG_FREEZE,mates:tag||p.role==='imp'?players.filter(q=>q.role==='imp').map(q=>q.id):[],tasks:p.tasks,n});
  }
  function suggest(d){ // 인원이 바뀌면 범인·술래 수를 알맞게 맞춰 준다 (방장이 다시 바꿀 수 있다)
@@ -385,6 +386,7 @@ function createRoom(code,opts){
   return b?[Math.round(b.x),Math.round(b.y)]:0}
  function tick(dt){
   if(closed)return;time+=dt;
+  if(phase==='lobby'&&players.some(p=>p.gone&&p.gone<time)){players=players.filter(p=>!(p.gone&&p.gone<time));if(!by(host))host=players[0]?players[0].id:0;lobby()}
   if(phase==='play'){
    for(const p of players){if(p.cd>0&&p.vent<0)p.cd=Math.max(0,p.cd-dt);if(p.frz>0)p.frz=Math.max(0,p.frz-dt)}
    if(tag){tagLeft-=dt;if(tagLeft<=0)return finish('crew',hide?'끝까지 들키지 않은 고양이: '+living().filter(p=>p.role==='crew').length+'마리':'끝까지 도망친 고양이가 있어요')}
@@ -426,7 +428,7 @@ function createRoom(code,opts){
    if(!p){if(d.t!=='join')return;
     if(d.v!==VER){conn.send(JSON.stringify({t:'err',m:'게임이 새로워졌어요. 화면을 새로고침한 뒤 다시 들어와 주세요.'}));return}
     const back=d.re&&players.find(q=>q.k&&q.k===d.re);
-    if(back){const old=back.conn;p=back;p.conn=conn;p.bot=false;if(old&&old!==conn&&old.close)old.close();
+    if(back){const old=back.conn;p=back;p.conn=conn;p.bot=false;p.gone=0;if(old&&old!==conn&&old.close)old.close();
      if(!by(host)||by(host).bot)host=p.id;resync(p);return}
     if(phase!=='lobby'){conn.send(JSON.stringify({t:'err',m:'지금 경기 중인 방이에요. 끝난 뒤에 들어와 주세요.'}));return}
     if(players.length>=MAX_CATS){conn.send(JSON.stringify({t:'err',m:'방이 꽉 찼어요.'}));return}
@@ -437,6 +439,7 @@ function createRoom(code,opts){
    if(p.conn!==conn)return;
    switch(d.t){
     case'bye':p.k=null;return;
+    case'hi':return send(p,{t:'hi'}); // 살아 있는지 확인 — 조용히 먹통이 된 연결을 화면이 알아챈다
     case'm':{if(phase!=='play'||d.ep!==p.ep||p.vent>=0||p.hid>=0)return;const x=+d.x,y=+d.y;if(!isFinite(x)||!isFinite(y))return;
      if(p.frz>0){p.mt=time;if(Math.hypot(x-p.x,y-p.y)>12){p.ep++;send(p,{t:'pos',x:p.x,y:p.y,ep:p.ep})}return}
      const dt=Math.min(1,time-p.mt)+.25,sp=(p.alive?SPEED:GHOST_SPEED)*rate(p);
@@ -462,7 +465,8 @@ function createRoom(code,opts){
    }}
   function closedConn(){if(!p||p.conn!==conn){p=null;return}p.conn=null;
    if(p.k)keepUntil=time+90; // 잠깐 끊긴 것일 수 있으니 방을 90초 동안 남겨 둔다
-   if(phase==='lobby'){players=players.filter(q=>q!==p)}
+   if(phase==='lobby'){if(p.k){p.gone=time+15;p=null;return} // 대기실 자리는 15초 맡아 둔다
+    players=players.filter(q=>q!==p)}
    else{p.bot=true;p.ai=newAI()} // 도중에 나가면 봇이 이어받는다
    if(host===p.id){const h=humans()[0];host=h?h.id:0}
    if(phase==='lobby')lobby();
