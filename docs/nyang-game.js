@@ -96,6 +96,9 @@ function createRoom(code,opts){
  const send=(p,o)=>{if(p.conn)try{p.conn.send(JSON.stringify(o))}catch(e){}};
  const all=o=>{for(const p of players)send(p,o)};
  const clean=(s,n)=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f​-‏‪-‮]/g,'').trim().slice(0,n);
+ // 욕설은 별표로 가린다. '시발점', '다시 발표'처럼 멀쩡한 말은 남긴다
+ const BAD=/(?<![다잠혹역즉])[시씨씹][.\-_*~!1]{0,3}[발벌팔](?![점역차표전견송])|[ㅅㅆ][.\-_*~!1]{0,3}ㅂ|병[.\-_*~!1]{0,3}신(?!춘)|ㅂㅅ|ㅄ|지랄|ㅈㄹ|좆|존나|개새끼|씹새|[이저그]새끼|새끼야|미친[놈년]|느금마?|니애미|니미럴|엠창|\bf+u+c+k\w*|\bshit\w*|\bbitch\w*|\bcunt\w*|\basshole\w*|\bnigg\w*/gi;
+ const mask=s=>s.replace(BAD,m=>'*'.repeat(m.length));
  const freeColor=want=>{const used=new Set(players.map(p=>p.color));if(!used.has(want)&&COLORS[want])return want;for(let i=0;i<COLORS.length;i++)if(!used.has(i))return i;return 0};
  function add(name,color,conn,bot){
   const p={id:nextId++,name,color:freeColor(color),conn,bot,x:M.BUTTON.x,y:M.BUTTON.y+120,alive:true,role:'crew',tasks:[],cd:0,calls:1,vent:-1,ep:0,face:1,mt:0,ai:null,chatT:0,job:null,used:false,shield:false,checked:null,hat:bot?rnd(HATS):0,acc:bot&&rnd(2)?rnd(ACCS):0,frz:0,hid:-1};
@@ -218,13 +221,19 @@ function createRoom(code,opts){
   planTalk();
  }
  function say(p,text){
-  text=clean(text,120);if(!text||phase==='play')return;
+  text=mask(clean(text,120));if(!text||phase==='play')return;
+  if(p.mute)return send(p,{t:'muted',id:p.id});
   const o={t:'chat',id:p.id,text,ghost:!p.alive&&(phase==='meet'||phase==='eject')};
   for(const q of players)if(!o.ghost||!q.alive)send(q,o);
   if(phase==='meet'&&p.alive&&!p.bot){ // 사람이 누군가를 지목하면 봇이 조금 믿는다
    for(const s of living())if(s.id!==p.id&&text.includes(s.name)||s.id!==p.id&&text.includes(COLORS[s.color][1]))
     for(const b of living())if(b.bot&&b.role==='crew'&&b!==s)b.ai.sus[s.id]=(b.ai.sus[s.id]||0)+14;
   }
+ }
+ // 채팅 신고: 서로 다른 사람 둘(사람이 많으면 3분의 1) 이상이 신고하면 이 방에서 채팅이 막힌다
+ function flag(p,q){
+  if(!q||q===p||q.bot||q.mute)return;(q.flags||(q.flags=new Set())).add(p.id);
+  if(q.flags.size>=Math.max(2,Math.ceil(humans().length/3))){q.mute=true;all({t:'muted',id:q.id})}
  }
  function vote(p,to){
   if(phase!=='meet'||!p.alive||p.id in meet.votes||meet.t>cfg.vote)return;
@@ -432,7 +441,7 @@ function createRoom(code,opts){
      if(!by(host)||by(host).bot)host=p.id;resync(p);return}
     if(phase!=='lobby'){conn.send(JSON.stringify({t:'err',m:'지금 경기 중인 방이에요. 끝난 뒤에 들어와 주세요.'}));return}
     if(players.length>=MAX_CATS){conn.send(JSON.stringify({t:'err',m:'방이 꽉 찼어요.'}));return}
-    let name=clean(d.name,10)||'냥이';while(players.some(q=>q.name===name))name+=rnd(10);
+    let name=mask(clean(d.name,10))||'냥이';while(players.some(q=>q.name===name))name+=rnd(10);
     p=add(name,d.color|0,conn,false);p.k=newKey();p.hat=Math.max(0,Math.min(HATS-1,d.hat|0));p.acc=Math.max(0,Math.min(ACCS-1,d.acc|0));if(!by(host)||by(host).bot)host=p.id;
     if(cfg.total<players.length){cfg.total=players.length;suggest({})}
     send(p,{t:'you',id:p.id,code,k:p.k});lobby();return}
@@ -457,6 +466,7 @@ function createRoom(code,opts){
     case'vent':return vent(p,d.to|0);
     case'vote':return vote(p,d.to|0);
     case'chat':if(time-p.chatT<.6)return;p.chatT=time;return say(p,d.text);
+    case'flag':return flag(p,by(d.id|0));
     case'color':if(phase==='lobby'&&COLORS[d.c|0]&&!players.some(q=>q.color===(d.c|0))){p.color=d.c|0;lobby()}return;
     case'look':if(phase==='lobby'){p.hat=Math.max(0,Math.min(HATS-1,d.hat|0));p.acc=Math.max(0,Math.min(ACCS-1,d.acc|0));lobby()}return;
     case'cfg':if(phase==='lobby'&&p.id===host){const L={total:[Math.max(4,players.length),MAX_CATS],imps:[1,4],seek:[1,4],hide:[10,40],htime:[60,300],tasks:[3,6],cool:[15,45],doctor:[0,1],police:[0,1],map:[-1,MAPS.length-1],mode:[0,2],speed:[75,175],talk:[10,90],vote:[15,90],time:[45,300]};
