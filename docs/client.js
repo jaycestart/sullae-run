@@ -40,7 +40,7 @@ $('resume').onclick=()=>{$('resume').blur();if(!over()){paused=false;$('pause').
 $('toLobby').onclick=()=>{world=null;G=null;show(online?'lobby':'solo')};
 $('quit').onclick=()=>leave();
 function leave(){if(net){net.send({t:'leave'});net.close()}net=null;room=null;G=null;world=null;online=false;$('make').disabled=false;say('');$('net').textContent='';history.replaceState(null,'',location.pathname+location.search);seat.set(null);show('home')}
-function result(scores,players){const top=Math.max(...scores),w=players.filter((p,i)=>scores[i]===top).map(p=>p.name),host=!online||room.host===room.you;
+function result(scores,players){const top=Math.max(...scores),mi=online?G&&G.me:0;if(mi>=0&&scores[mi]!=null)window.PV&&PV.play&&PV.play({w:scores[mi]===top,v:scores[mi]*2+(scores[mi]===top?4:0)});const w=players.filter((p,i)=>scores[i]===top).map(p=>p.name),host=!online||room.host===room.you;
  dialog(w.join(' · ')+(w.length>1?' 공동 우승!':' 우승!'),players.map((p,i)=>p.name+' '+scores[i]+'점').join(' · ')+(host?'':' — 방장이 다시 시작할 수 있어요'),host?'한 판 더':'',true)}
 const fanfare=()=>{Draw.beep(660,.15);setTimeout(()=>Draw.beep(880,.3),150)};
 
