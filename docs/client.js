@@ -51,7 +51,13 @@ addEventListener('keydown',e=>{if(mode!=='play')return;const menu=!$('pause').hi
  if(e.code==='Escape'){if(over())return;if(menu){paused=false;$('pause').hidden=true}else{keys.clear();paused=!online;dialog('잠깐 메뉴',online?room&&room.host===room.you&&!Link.relayed(room.code)?'온라인 경기는 멈추지 않아요! 방장이 나가면 방이 닫혀요.':'온라인 경기는 멈추지 않아요!':'잠깐 멈췄어요.','계속',!online)}}
  else if(!menu&&KEY[e.code]){e.preventDefault();keys.add(e.code)}});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();touch=0});
-for(const b of document.querySelectorAll('.touch button')){const v=+b.dataset.b,off=()=>{touch&=~v;b.classList.remove('on')};b.addEventListener('pointerdown',e=>{e.preventDefault();touch|=v;b.classList.add('on')});for(const k of['pointerup','pointercancel','pointerleave'])b.addEventListener(k,off)}
+// 터치: 누른 채 옆 단추로 미끄러져도 이어진다. 터치하면 단추가 나오고 키보드를 누르면 사라진다
+const TB=[...document.querySelectorAll('.touch button')],tcls=v=>{document.body.classList.toggle('tc',v);if(!v){touch=0;for(const b of TB)b.classList.remove('on')}};
+const feel=e=>{e.preventDefault();touch=0;for(const t of e.touches)for(const b of TB){const r=b.getBoundingClientRect(),m=6;if(t.clientX>r.left-m&&t.clientX<r.right+m&&t.clientY>r.top-m&&t.clientY<r.bottom+m)touch|=+b.dataset.b}for(const b of TB)b.classList.toggle('on',!!(touch&b.dataset.b))};
+for(const k of['touchstart','touchmove','touchend','touchcancel'])document.querySelector('.touch').addEventListener(k,feel,{passive:false});
+if(matchMedia('(hover:none) and (pointer:coarse)').matches)tcls(true);addEventListener('touchstart',()=>tcls(true),{passive:true,capture:true});addEventListener('keydown',e=>{if(KEY[e.code]&&!/INPUT/.test(e.target.tagName))tcls(false)},true);
+document.addEventListener('touchmove',e=>{if(mode==='play'&&!e.target.closest('.ov'))e.preventDefault()},{passive:false});
+$('menuBtn').onclick=()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));
 
 /* ---- 혼자 ---- */
 function startSolo(){online=false;world=C.newWorld([{name:typed()||CHARS[0].n,human:true},...Array.from({length:cfg.bots},(_,i)=>({name:CHARS[i+1].n,human:false}))],cfg.map,cfg.level);world.me=0;show('play')}

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>술래 런</title>
 <meta name="description" content="방 코드로 친구와 함께 하는 술래잡기 게임">
 <link rel="icon" href="sullae.ico">
@@ -48,7 +48,18 @@ kbd{display:inline-block;min-width:24px;padding:0 6px;margin:0 1px;border-radius
 .touch{display:none;justify-content:space-between;gap:10px;margin-top:10px}.touch div{display:flex;gap:10px}
 .touch button{width:68px;height:68px;border-radius:50%;border:2px solid var(--edge);background:#2a1a45;font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none}
 .touch button.on{background:var(--sun);color:#2a1300}
-@media (pointer:coarse){.playing .touch{display:flex}.keys{display:none}}
+body{-webkit-tap-highlight-color:#0000}
+.tc .keys{display:none}#menuBtn{display:none}
+.tc.playing{overflow:hidden;position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+.tc.playing header{display:none}.tc.playing .wrap{width:100%;height:100%;padding:0;margin:0}
+.tc.playing .case{height:100%;border:0;border-radius:0;box-shadow:none;padding:max(8px,env(safe-area-inset-top)) env(safe-area-inset-right) max(10px,env(safe-area-inset-bottom)) env(safe-area-inset-left);display:flex;flex-direction:column;justify-content:center}
+.tc.playing .screen{width:100%;border-radius:0;flex:none;margin:auto 0}
+.tc.playing .touch{display:flex;margin:0;padding:0 14px 8px}.tc .touch div{gap:12px}.tc .touch button{width:min(84px,20.5vw);height:min(84px,20.5vw);font-size:28px;-webkit-touch-callout:none}
+.tc.playing #menuBtn{display:grid;place-items:center;position:fixed;z-index:3;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));width:48px;height:48px;padding:0;border-radius:14px;border:2px solid var(--edge);background:#2a1a45d0;font-size:20px}
+@media (orientation:portrait){.tc.playing .case{justify-content:flex-start;padding-top:max(64px,calc(env(safe-area-inset-top) + 60px))}.tc.playing .touch{padding:0 14px max(18px,4vh)}.tc.playing .screen{overflow:visible}.tc.playing .ov{inset:0 0 auto;min-height:100%}}
+@media (orientation:landscape){.tc.playing .case{padding:0;display:grid;place-items:center}.tc.playing .screen{width:min(100vw,calc(100vh*16/9));width:min(100vw,calc(100dvh*16/9));margin:0}
+ .tc.playing .touch{position:fixed;z-index:2;left:0;right:0;bottom:0;pointer-events:none;padding:0 max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}.tc.playing .touch button{pointer-events:auto;width:clamp(64px,19vh,92px);height:clamp(64px,19vh,92px);background:#2a1a4599}.tc.playing .touch button.on{background:var(--sun)}.tc.playing .touch.hide{display:none}}
+@media (orientation:landscape) and (max-height:500px){h1{font-size:26px}.wrap{width:100%;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}.ov{min-height:0;padding:12px}.panel{width:min(760px,100%)}.lab{width:auto}.row{margin:6px 0}.card{margin:8px 0;padding:4px 12px}h2{margin-bottom:4px;font-size:26px}p{margin-bottom:6px;font-size:15px}.map{width:128px}[data-k=map] .lab{width:100%}}
 @media (max-width:600px){.map{width:calc(50% - 6px)}}
 </style>
 </head>
@@ -85,6 +96,7 @@ kbd{display:inline-block;min-width:24px;padding:0 6px;margin:0 1px;border-radius
    <div class="row"><button class="go" id="resume"></button><button class="go alt" id="toLobby">방으로</button><button class="seg" id="quit">나가기</button></div>
   </div></section>
  </div>
+ <button id="menuBtn" aria-label="메뉴">☰</button>
  <div class="touch"><div><button data-b="1" aria-label="왼쪽">◀</button><button data-b="2" aria-label="오른쪽">▶</button></div>
   <div><button data-b="8" aria-label="아래로">▼</button><button data-b="4" aria-label="점프">▲</button></div></div>
 </div>
@@ -92,6 +104,6 @@ kbd{display:inline-block;min-width:24px;padding:0 6px;margin:0 1px;border-radius
 </div>
 <script src="maps.js?v=5"></script><script src="nav.js?v=5"></script><script src="core.js?v=5"></script>
 <script src="room.js?v=5"></script><script src="peerjs.min.js?v=5"></script><script src="link.js?v=5"></script>
-<script src="draw.js?v=5"></script><script src="client.js?v=6"></script><script src="acct.js?v=2"></script>
+<script src="draw.js?v=5"></script><script src="client.js?v=7"></script><script src="acct.js?v=2"></script>
 </body>
 </html>
